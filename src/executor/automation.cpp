@@ -6,6 +6,7 @@
 #include "hp/colors/color.hpp"
 #include "hp/containers/containers.hpp"
 #include "hp/other/other.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <string_view>
 
@@ -856,6 +857,24 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
 }
 
 int Parser::autoLinkFlags(Config &c, const std::string &tag) {
+    bool hasExplicitLinks = std::any_of(c.v_Flags.begin(), c.v_Flags.end(), [](std::string_view flag) {
+        return flag.starts_with("-l") || flag.ends_with(".lib") || flag.ends_with(".a");
+    });
+
+    if (!hasExplicitLinks) {
+        for (const auto &depName : c.v_Depends) {
+            if (auto it = dependencies.find(depName); it != dependencies.end()) {
+                if (!it->second.links.empty() || !it->second.linkFlags.empty()) {
+                    hasExplicitLinks = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (hasExplicitLinks)
+        return 0;
+
     auto comp = hm::makeCompiler(c.compiler);
     if (!comp)
         return 0;
