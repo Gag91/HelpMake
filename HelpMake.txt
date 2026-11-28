@@ -84,7 +84,6 @@ Config: test {
     Depends: test-math-app
     Subset: test/modules/
     Subset: test/webview/
-    Subset: test/HelpMake.txt
 }
 
 # ---------- C++20 modules, GCC ----------

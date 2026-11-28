@@ -609,13 +609,14 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             if (!c.dryRun)
                 std::filesystem::create_directories(compilerDir + "/scan");
 
+            std::size_t scanFailures = 0;
             for (const auto &file : moduleFiles) {
                 std::string jsonPath = compilerDir + "/scan/" + std::filesystem::path(file).stem().string() + ".json";
 
                 std::vector<std::string> scanArgs = {comp->binary()};
                 for (auto &s : comp->subcommand())
                     scanArgs.push_back(s);
-                for (auto &a : comp->scanDepsArgs(c.version, file, jsonPath))
+                for (auto &a : comp->scanDepsArgs(version, file, jsonPath))
                     scanArgs.push_back(a);
 
                 if (!c.dryRun) {
@@ -625,6 +626,11 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                         scanResults[file] = scan;
                         if (!scan.providesModule.empty())
                             moduleToSource[scan.providesModule] = file;
+                    } else {
+                        scanFailures++;
+                        if (c.debug) {
+                            cfg.v_Info[std::format("[Debug] Scan failed for '{}': {}", file, trim(res.output))] = hp::BRIGHT_BLACK;
+                        }
                     }
                 }
             }
@@ -632,7 +638,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             std::map<std::string, std::vector<std::string>> adj;
             std::map<std::string, int> inDegree;
 
-            for (const auto &[file, result] : scanResults) {
+            for (const auto &file : moduleFiles) {
                 inDegree[file] = 0;
             }
 
@@ -670,7 +676,16 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
             if (sortedModules.size() != moduleFiles.size()) {
                 hp::printlnCl(std::format("{} Error: Circular module dependency detected!", tag), hp::RED);
+                for (const auto &file : moduleFiles) {
+                    if (std::find(sortedModules.begin(), sortedModules.end(), file) == sortedModules.end()) {
+                        hp::printlnCl(std::format("  ├─ Unresolved: {}", file), hp::RED);
+                    }
+                }
                 return 1;
+            }
+
+            if (scanFailures > 0 && !c.quiet) {
+                cfg.v_Info[std::format("{} Warning: {} module file(s) failed to scan. Compiling in listed order.", tag, scanFailures)] = hp::YELLOW;
             }
 
             moduleFiles = sortedModules;
