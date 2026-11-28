@@ -83,13 +83,10 @@ class Parser {
     void setJobs(Config &c, const std::string &rawValue, std::size_t lineNo);
 
     template <typename T>
-    void debugField(std::string_view label, const T &value, std::string_view cfgName = "") const {
+    void debugField(std::string_view label, const T &value, std::string_view /*cfgName*/ = "") const {
         if (!cfg.debug)
             return;
-        if (cfgName.empty())
-            hp::printlnCl(std::format("Found {}: '{}'", label, value), hp::YELLOW);
-        else
-            hp::printlnCl(std::format("  {}: '{}'", label, value), hp::YELLOW);
+        print_branch(std::format("{}: '{}'", label, value), false, hp::YELLOW);
     }
 
   public:
@@ -178,6 +175,6 @@ class Parser {
     std::string r_logPath = r_logDir + "/" + baseName + ".txt";
     std::string logPath = logDir + "/" + baseName + ".txt";
 
-    bool needsRebuild(const std::string &src, const std::string &obj, bool rebuild);
+    std::optional<std::string> needsRebuild(const std::string &src, const std::string &obj, bool rebuild);
     bool PchneedsRebuild(const std::string &src, const std::string &obj, bool rebuild);
 };

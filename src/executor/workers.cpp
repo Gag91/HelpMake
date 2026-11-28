@@ -1,6 +1,9 @@
 #include "hm/parser/parser.hpp"
 #include "hm/process/process.hpp"
+#include "hm/util/pretty.hpp"
 #include "hp/other/other.hpp"
+
+#include <mutex>
 
 int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
     if (jobs.empty())
@@ -16,6 +19,13 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
     std::vector<std::thread> pool;
     std::size_t chunk = (jobs.size() + n - 1) / n;
 
+    std::mutex ioMutex;
+    std::size_t startedCount = 0;
+
+    if (cfg.verbose) {
+        hp::printlnCl(hp::CYAN, "\nCompiling:");
+    }
+
     for (std::size_t t = 0; t < n; ++t) {
         std::size_t begin = t * chunk;
         std::size_t end = (std::min)(begin + chunk, jobs.size());
@@ -25,6 +35,13 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
         pool.emplace_back([&, t, begin, end]() {
             for (std::size_t i = begin; i < end; ++i) {
                 auto &j = jobs[i];
+
+                if (cfg.verbose) {
+                    std::lock_guard<std::mutex> lock(ioMutex);
+                    bool isLast = (++startedCount == jobs.size());
+                    print_branch(j.file, isLast);
+                }
+
                 std::string command = hm::Process::join(j.args);
                 if (command.size() > 8000 && j.responseArgStart < j.args.size()) {
                     std::filesystem::path rspPath(j.responseFilePath);
@@ -32,6 +49,7 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
                     std::vector<std::string> responseArgs(j.args.begin() + static_cast<long long>(j.responseArgStart), j.args.end());
                     std::string rspArg = hm::Process::writeResponseFile(responseArgs, rspPath);
                     if (rspArg.empty()) {
+                        std::lock_guard<std::mutex> lock(ioMutex);
                         hp::printlnCl(std::format("[HelpMake] Error: Could not write response file '{}'.\n", rspPath.string()), hp::RED);
                         results[t] = -1;
                         j.failed = true;
@@ -41,8 +59,10 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
                     std::vector<std::string> commandPrefix(j.args.begin(), j.args.begin() + static_cast<long long>(j.responseArgStart));
                     command = hm::Process::join(commandPrefix) + " " + rspArg;
 
-                    if (cfg.verbose || cfg.debug)
+                    if (cfg.verbose || cfg.debug) {
+                        std::lock_guard<std::mutex> lock(ioMutex);
                         hp::printlnCl(std::format("[HelpMake] Command too long; using response file: {}", rspPath.string()), hp::YELLOW);
+                    }
                 }
 
                 std::string redirect = std::format("{} > \"{}\"", command, j.logPath);
@@ -56,6 +76,7 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
                     results[t] = rc;
                     j.failed = true;
 
+                    std::lock_guard<std::mutex> lock(ioMutex);
                     std::ifstream logFile(j.logPath);
                     if (logFile.is_open()) {
                         std::string content((std::istreambuf_iterator<char>(logFile)),
@@ -66,7 +87,6 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
                                 std::cerr << '\n';
                         }
                     }
-                    continue;
                 }
             }
         });
@@ -75,16 +95,34 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
     for (auto &th : pool)
         th.join();
 
-    if (!cfg.quiet) {
-        hp::printlnCl(std::format("\n[HelpMake] Compile phase ({} job{}):", n, n == 0 ? "" : "s"), hp::CYAN);
+    if (!cfg.quiet && cfg.verbose) {
+        std::size_t okCount = 0, failCount = 0;
+        for (const auto &j : jobs)
+            (j.failed ? failCount : okCount)++;
+
+        std::cout << '\n'
+                  << hp::getColorCode(hp::YELLOW) << "[HelpMake] "
+                  << hp::getColorCode(hp::CYAN) << "Compiling"
+                  << hp::getColorCode(hp::BRIGHT_BLACK)
+                  << "  (" << okCount << " ok"
+                  << (failCount ? std::format(", {} failed", failCount) : "") << ")"
+                  << hp::getColorCode(hp::RESET) << '\n';
+
+        std::size_t maxLen = 0;
+        for (const auto &j : jobs)
+            maxLen = (std::max)(maxLen, j.file.size());
+
         for (std::size_t i = 0; i < jobs.size(); ++i) {
             bool isLast = (i == jobs.size() - 1);
-            std::string prefix = std::string("  ") + (isLast ? "└─ " : "├─ ");
+            const auto &j = jobs[i];
+            std::string padded = j.file + std::string(maxLen - j.file.size(), ' ');
 
-            if (jobs[i].failed) {
-                hp::printlnCl(std::format("{}✘ {}", prefix, jobs[i].file), hp::RED);
+            if (j.failed) {
+                print_branch_line(isLast, hp::BRIGHT_BLACK, padded + "  ",
+                                  hp::RED, "failed");
             } else {
-                hp::printlnCl(std::format("{}✔ {} compiled in {:.2f}s", prefix, jobs[i].file, times[i]), hp::GREEN);
+                print_branch_line(isLast, hp::BRIGHT_BLACK, padded + "  ",
+                                  hp::GREEN, std::format("{:>6.2f}s", times[i]));
             }
         }
         std::cout << '\n';

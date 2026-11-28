@@ -1,6 +1,7 @@
 #include "hm/parser/parser.hpp"
 #include "hm/process/process.hpp"
 #include "hm/toolchain/compiler.hpp"
+#include "hm/util/pretty.hpp"
 #include "hm/util/strings.hpp"
 
 #include "hp/colors/color.hpp"
@@ -267,6 +268,20 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
     bool isConfig = !name.empty();
 
     std::string tag = isConfig ? std::format("[HelpMake] Config '{}':", name) : "[HelpMake]";
+    std::string version = normalizeVersion(c.version, c.compiler);
+    std::vector<std::string> expandedFiles = expandInputs(c);
+
+    if (c.verbose && !c.debug) {
+        print_section("Build", hp::CYAN);
+
+        std::string kindLabel = c.kind.empty() ? "executable" : c.kind;
+        print_branch_line(false, hp::BRIGHT_BLACK, "Compiler:  ", hp::WHITE, c.compiler);
+        print_branch_line(false, hp::BRIGHT_BLACK, "Version:   ", hp::WHITE, version);
+        print_branch_line(false, hp::BRIGHT_BLACK, "Target:    ", hp::WHITE, kindLabel);
+        print_branch_line(false, hp::BRIGHT_BLACK, "Output:    ", hp::WHITE, c.output);
+        print_branch_line(true, hp::BRIGHT_BLACK, "Files:     ", hp::WHITE, std::to_string(expandedFiles.size() + c.v_Modules.size()));
+        std::cout << '\n';
+    }
 
     if (c.json) {
         if (c.dryRun)
@@ -340,8 +355,6 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 hp::printlnCl("\nPre-build command executed successfully.", hp::GREEN);
         }
     }
-
-    std::string version = normalizeVersion(c.version, c.compiler);
 
     if (!c.dryRun) {
         std::filesystem::create_directories(r_logDir);
@@ -579,8 +592,6 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             }
         }
 
-        std::vector<std::string> expandedFiles = expandInputs(c);
-
         std::vector<std::string> moduleFiles;
         std::vector<std::string> regularFiles;
 
@@ -665,20 +676,13 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             moduleFiles = sortedModules;
         }
 
-        if (showOutput) {
-            print_tree(std::format("\n {} files to check:", expandedFiles.size()), expandedFiles, hp::YELLOW,
-                       [&](const std::string &file) -> std::string {
-                           std::string mtag = isModule(file) ? "[Module] " : "";
-                           return std::format("{}{}", mtag, file);
-                       });
-
-            if (c.rebuild)
-                hp::printlnCl(std::format("{} Rebuilding forced, ignoring timestamps.", tag), hp::YELLOW);
-        }
+        if (c.debug && c.rebuild)
+            hp::printlnCl(std::format("{} Rebuilding forced, ignoring timestamps.", tag), hp::YELLOW);
 
         std::vector<std::string> objects;
         std::vector<std::string> upToDate;
         std::vector<Job> jobs;
+        std::vector<std::pair<std::string, std::string>> fileScanDebug;
 
         for (const auto &file : expandedFiles) {
             std::filesystem::path srcPath(file);
@@ -780,7 +784,8 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             }
             std::string objCmd = hm::Process::join(args);
 
-            bool needsBuild = needsRebuild(file, objPath, c.rebuild);
+            auto rebuildReason = needsRebuild(file, objPath, c.rebuild);
+            bool needsBuild = rebuildReason.has_value();
             if (!needsBuild && isModFile) {
                 std::string moduleBase = std::filesystem::path(file).stem().string();
                 if (isClang) {
@@ -794,6 +799,10 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 }
             }
 
+            if (c.debug) {
+                fileScanDebug.push_back({file, rebuildReason.value_or("up to date")});
+            }
+
             if (!needsBuild) {
                 if (!c.quiet && c.verbose)
                     upToDate.push_back(file);
@@ -801,8 +810,14 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 continue;
             }
 
-            if (c.debug)
-                hp::printlnCl(std::format("\n{} Object Command: {}", tag, objCmd), hp::YELLOW);
+            if (c.debug) {
+                std::cout << '\n'
+                          << hp::getColorCode(hp::YELLOW) << "[Debug] "
+                          << hp::getColorCode(hp::BRIGHT_BLACK) << "Object Command:"
+                          << hp::getColorCode(hp::RESET) << '\n'
+                          << hp::getColorCode(hp::BRIGHT_BLACK) << objCmd
+                          << hp::getColorCode(hp::RESET) << '\n';
+            }
 
             std::string safeStem = relPath.generic_string();
             std::replace(safeStem.begin(), safeStem.end(), '/', '_');
@@ -815,8 +830,34 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         }
 
         if (exitCode == 0) {
-            if (!c.quiet && c.verbose && !upToDate.empty())
-                print_tree(std::format("\n{} files are already up to date:", upToDate.size()), upToDate, hp::YELLOW);
+            if (c.debug && !fileScanDebug.empty()) {
+                std::size_t maxLen = 0;
+                for (const auto &[f, _] : fileScanDebug)
+                    maxLen = (std::max)(maxLen, f.size());
+
+                hp::printlnCl(std::format("\n[Debug] {} files to check:", fileScanDebug.size()), hp::YELLOW);
+                for (std::size_t i = 0; i < fileScanDebug.size(); ++i) {
+                    bool isLast = (i == fileScanDebug.size() - 1);
+                    const auto &[file, reason] = fileScanDebug[i];
+                    std::string padded = std::string(maxLen - file.size(), ' ');
+                    print_branch(std::format("{} {} {} {}    {}", hp::getColorCode(hp::YELLOW), file, hp::getColorCode(hp::BRIGHT_BLACK), padded, reason), isLast, hp::BRIGHT_BLACK);
+                }
+                std::cout << '\n';
+            }
+
+            if (!c.quiet && c.verbose && !upToDate.empty()) {
+                std::cout << '\n'
+                          << hp::getColorCode(hp::YELLOW) << "[HelpMake] "
+                          << hp::getColorCode(hp::WHITE) << "Up to date"
+                          << hp::getColorCode(hp::BRIGHT_BLACK) << "  (" << upToDate.size() << " files)"
+                          << hp::getColorCode(hp::RESET) << '\n';
+
+                for (std::size_t i = 0; i < upToDate.size(); ++i) {
+                    bool isLast = (i == upToDate.size() - 1);
+                    print_branch_line(isLast, hp::WHITE, upToDate[i]);
+                }
+                std::cout << '\n';
+            }
 
             std::vector<Job> moduleJobs, regularJobs;
             for (auto &j : jobs) {
@@ -931,8 +972,16 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 }
             }
 
+            if (!c.quiet && c.verbose && !c.debug) {
+                std::cout << '\n'
+                          << hp::getColorCode(hp::YELLOW) << "[HelpMake] "
+                          << hp::getColorCode(hp::CYAN) << "Linking: "
+                          << hp::getColorCode(hp::BRIGHT_BLACK) << c.output
+                          << hp::getColorCode(hp::RESET) << '\n';
+            }
+
             if (c.debug)
-                hp::printlnCl(std::format("\n{} Link Command: {}", tag, linkCmd), hp::YELLOW);
+                hp::printlnCl(std::format("\n{} Link Command: {}\n", tag, linkCmd), hp::YELLOW);
 
             if (!c.dryRun) {
                 auto linkResult = hm::Process::run(linkCmd);
@@ -1000,8 +1049,12 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 } else if (!hm::Process::exists("strip")) {
                     cfg.v_Info[std::format("{} Warning: 'strip' has not been found. Install it and add it to PATH.", tag)] = hp::YELLOW;
                 } else {
-                    if (showOutput)
-                        hp::printlnCl(std::format("\n{} Stripping binary: {}", tag, c.output), hp::CYAN);
+                    if (showOutput) {
+                        std::cout << hp::getColorCode(hp::YELLOW) << "[HelpMake] "
+                                  << hp::getColorCode(hp::CYAN) << "Stripping: "
+                                  << hp::getColorCode(hp::BRIGHT_BLACK) << c.output
+                                  << hp::getColorCode(hp::RESET) << '\n';
+                    }
                     hm::Process::run("strip \"" + c.output + "\"");
                 }
             }
@@ -1205,10 +1258,16 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             }
         }
 
-        if (isConfig && showOutput)
-            hp::printlnCl(std::format("\nConfig '{}' compiled successfully. Output: {}", name, c.output), hp::GREEN);
-        else if (showOutput)
-            hp::printlnCl(std::format("\nCompilation successful. Output file: {}", c.output), hp::GREEN);
+        if (!c.quiet && showOutput) {
+            std::cout << '\n'
+                      << hp::getColorCode(hp::GREEN) << "  └─ "
+                      << hp::getColorCode(hp::GREEN) << "Successful "
+                      << hp::getColorCode(hp::BRIGHT_BLACK) << "in "
+                      << hp::getColorCode(hp::BRIGHT_WHITE) << std::format("{:.2f}s", elapsed)
+                      << hp::getColorCode(hp::BRIGHT_BLACK) << "  →  "
+                      << hp::getColorCode(hp::BRIGHT_CYAN) << c.output
+                      << hp::getColorCode(hp::RESET) << '\n';
+        }
 
         if (!result.empty() && showOutput)
             std::cout << result << "\n";

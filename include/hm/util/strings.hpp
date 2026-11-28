@@ -226,7 +226,7 @@ inline void print_info(const Config &c, const std::map<std::string, hp::Color> &
     if (!warnings.empty())
         groups.push_back({"Warnings", "⚠", hp::YELLOW, &warnings});
     if (!successes.empty())
-        groups.push_back({"Generated Files", "✔", hp::BRIGHT_GREEN, &successes});
+        groups.push_back({"Generated Files", "✔", hp::GREEN, &successes});
     if (!infos.empty())
         groups.push_back({"Info", "·", hp::CYAN, &infos});
     if (!debugs.empty())
@@ -237,11 +237,11 @@ inline void print_info(const Config &c, const std::map<std::string, hp::Color> &
 
     hp::printlnCl("\nInfo:", hp::CYAN);
 
-    for (std::size_t g = 0; g < groups.size(); ++g) {
+    for (auto &g : groups) {
         std::cout << '\n';
-        hp::printlnCl(std::format("  {}  {}", groups[g].sym, groups[g].name), groups[g].color);
+        hp::printlnCl(std::format("  {}  {}", g.sym, g.name), g.color);
 
-        const auto &items = *groups[g].items;
+        const auto &items = *g.items;
         for (std::size_t j = 0; j < items.size(); ++j) {
             bool isLast = (j == items.size() - 1);
             std::string text = items[j];
@@ -252,7 +252,7 @@ inline void print_info(const Config &c, const std::map<std::string, hp::Color> &
 
             std::cout << hp::getColorCode(hp::BRIGHT_BLACK)
                       << "     " << (isLast ? "└─ " : "├─ ")
-                      << hp::getColorCode(groups[g].color)
+                      << hp::getColorCode(g.color)
                       << text
                       << hp::getColorCode(hp::RESET) << '\n';
         }
@@ -305,4 +305,42 @@ void print_tree(std::string_view title, const Container &items, Formatter format
 template <typename Container>
 void print_tree(std::string_view title, const Container &items, hp::Color color) {
     print_tree(title, items, color, [](const auto &s) { return std::string(s); });
+}
+
+template <typename... Args>
+    requires(sizeof...(Args) > 0) && (std::convertible_to<Args, std::string_view> && ...)
+void pretty_print(std::string_view title, hp::Color color, Args &&...args) {
+    if (!title.empty()) {
+        hp::printlnCl(color, title);
+    }
+
+    constexpr std::size_t total = sizeof...(Args);
+    std::size_t i = 0;
+
+    auto print_item = [&](std::string_view item) {
+        bool isLast = (i == total - 1);
+        std::cout << hp::getColorCode(hp::BRIGHT_BLACK)
+                  << "  " << (isLast ? "└─ " : "├─ ")
+                  << hp::getColorCode(color)
+                  << item
+                  << hp::getColorCode(hp::RESET) << '\n';
+        ++i;
+    };
+
+    (print_item(std::forward<Args>(args)), ...);
+    std::cout << '\n';
+}
+
+template <typename... Args>
+    requires(sizeof...(Args) > 0) && (std::convertible_to<Args, std::string_view> && ...)
+void pretty_print(std::string_view title, Args &&...args) {
+    pretty_print(title, hp::BRIGHT_WHITE, std::forward<Args>(args)...);
+}
+
+inline void print_branch(std::string_view msg, bool isLast = false, hp::Color color = hp::RESET) {
+    std::cout << hp::getColorCode(hp::BRIGHT_BLACK)
+              << "  " << (isLast ? "└─ " : "├─ ")
+              << hp::getColorCode(color)
+              << msg
+              << hp::getColorCode(hp::RESET) << '\n';
 }
