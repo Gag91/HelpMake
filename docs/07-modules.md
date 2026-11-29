@@ -1,6 +1,6 @@
 # C++20 modules
 
-HelpMake supports C++20 modules with GCC and Clang (not MSVC, not the Zig toolchains). Modules compile **before** regular sources so consumers always find the precompiled interface.
+HelpMake supports C++20 modules with GCC and Clang, with basic support for MSVC. The Zig toolchains are not supported. Module files compile one at a time before regular sources.
 
 ## Quick example
 
@@ -45,25 +45,11 @@ hm -b
 
 ## GCC workflow
 
-GCC compiles a module interface unit in a single `-c` step that produces both:
-
-- `build/HelpMake/gcc/obj/math.o` - the object file
-- `gcm.cache/math.gcm` - the module interface cache
-
-Subsequent consumers get `-fmodule-file=math=gcm.cache/math.gcm` implicitly via the default search path.
-
-GCC requires `-fmodules-ts`; HelpMake adds it automatically when `Modules { }` is non-empty.
+With `g++`, HelpMake adds `-fmodules` when the module list is not empty. GCC keeps its module cache in `gcm.cache/`. The dependency scan uses `-fmodules-ts`.
 
 ## Clang workflow
 
-Clang uses a two-step process:
-
-1. `--precompile` produces `build/HelpMake/clang/modules/math.pcm`
-2. `-c` produces `build/HelpMake/clang/obj/math.o`
-
-Consumers get `-fmodule-file=math=build/HelpMake/clang/modules/math.pcm` for every module in the config.
-
-Clang PCM cache lives at `build/HelpMake/clang/modules/` and is per-config (different flags \(\rightarrow\) different PCMs).
+Clang compiles each module interface in one step using `-xc++-module` and `-fmodule-output=`. This produces the object file and a `.pcm` in `build/HelpMake/clangxx/modules/`. Other files receive `-fmodule-file=<name>=<path>`.
 
 ## Supported extensions
 
@@ -100,16 +86,13 @@ Modules compile sequentially before any regular source file, so consumers never 
 
 ## Build order
 
-HelpMake partitions files into modules first, then regular sources:
+HelpMake scans module dependencies, sorts the module files and reports circular dependencies. Ordering depends on a successful scan. If scanning fails, HelpMake shows a warning and compiles the affected files without their dependency information. The resulting order may differ from the order in `HelpMake.txt`.
 
-```text
-src/math.cppm      ← compiled first
-src/graphics.ixx   ← compiled first
-src/main.cpp       ← compiled after (can import math, graphics)
-src/util.cpp       ← compiled after
-```
+The scan currently uses GCC-style flags for Clang, so Clang module ordering may not work.
 
-Modules that import other modules still get compiled after their dependencies - HelpMake doesn't currently do topological sort, so if you have `module A; import B;` you need to list `B` before `A` in the file (or accept the resulting compile error and reorder).
+## Auto-detection
+
+When no root modules are listed, HelpMake looks for `import` statements. It adds a matching module only if its file has a module extension and is already among the input files.
 
 ## Cleaning module caches
 

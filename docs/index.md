@@ -49,7 +49,15 @@ features:
 
 **Point `hm -b` at any C/C++ project. No CMakeLists. No Makefile. One command.**
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://isocpp.org/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-12.4.0-green.svg)](https://github.com/Gag91/Help_Make/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/Gag91/Help_Make?style=social)](https://github.com/Gag91/Help_Make/stargazers)
+
 HelpMake is a build system for people who think CMake is too much and Make is too little.
+
+![HelpMake demo](docs/HelpMake.gif)
 
 **No config file? No problem.** Drop `hm` into any project directory and run `hm -b`. It detects your compiler, standard version, source files, include paths, link flags, target kind, and output name - then builds. Add a `HelpMake.txt` only when you want to pin a field or override a default.
 
@@ -79,9 +87,9 @@ Flags {
 ```
 
 ```bash
-hm -b             # build
-hm -b -w -r       # rebuild on save + run after every build
-hm -b --dry-run   # preview build commands without executing them
+hm -b           # build
+hm -b -w -r     # rebuild on save + run after every build
+hm -b --dry-run # preview build commands without executing them
 hm --test         # run every config marked Test: true
 ```
 
@@ -110,6 +118,58 @@ CMake is 20 years old and carries a lot of weight. HelpMake isn't trying to repl
 The tradeoff: HelpMake doesn't do everything CMake does. It won't generate Visual Studio solutions. It won't auto-detect hundreds of system libraries. It's a build system, not a project generator. If you need those things, use CMake.
 
 If you just want `hm -b` to build your thing on Windows, Linux, and macOS from the same file - **or from no file at all** - this is for you.
+
+## Install
+
+**Prerequisites:** `git` and a C++20 compiler (`g++ 11+`, `clang++ 11+`, or `MSVC 19.30+`).
+
+### Linux / macOS / WSL:
+```bash
+curl -fsSL https://raw.githubusercontent.com/Gag91/Help_Make/main/install.sh | bash
+```
+
+### Windows (cmd or PowerShell):
+```cmd
+curl -fsSL -o install.bat https://raw.githubusercontent.com/Gag91/Help_Make/main/install.bat && install.bat
+```
+
+Both scripts clone to `~/.local/share/HelpMake` (`%USERPROFILE%\HelpMake` on Windows), build `hm` with your system compiler, and add it to your user `PATH`. Restart your terminal after they finish.
+
+### Manual build (if you'd rather do it yourself):
+```bash
+git clone https://github.com/Gag91/Help_Make
+cd Help_Make
+g++ -std=c++20 src/cli/*.cpp src/executor/*.cpp src/fs/*.cpp \
+src/generator/*.cpp src/getters/*.cpp src/init/*.cpp \
+src/parser/*.cpp src/process/*.cpp src/toolchain/*.cpp \
+src/main.cpp -o hm -Iinclude
+```
+Then put `hm` on your `PATH` manually.
+
+### Custom install location:
+**Linux / macOS / WSL:**
+```bash
+HELPMAKE_DIR=/opt/HelpMake bash install.sh
+```
+
+**Windows:**
+```cmd
+set HELPMAKE_DIR=D:\Dev\HelpMake
+install.bat
+```
+
+### Uninstall:
+Delete `~/.local/share/HelpMake` (or `%USERPROFILE%\HelpMake`), remove `hm` from `~/.local/bin` (or `%USERPROFILE%\.local\bin`), and remove the corresponding line from your shell profile or user `PATH`.
+
+## What's new
+- Improved build output UI.
+- Updated the demo GIF and documentation.
+- `--template` for creating new projects.
+- `shared` target kind.
+- `--target` flag and `Target:` field.
+- Response file support for object compile commands.
+
+[Full changelog →](docs/Change_Logs.md)
 
 ## Features
 
@@ -151,18 +211,19 @@ Compiles C, C++, Zig, Go, Assembly, Rust, or anything with a CLI compiler. Built
 - **`Set { }` variables** - `[[name]]` expansion everywhere, `--var NAME=VALUE` CLI override for CI.
 - **Platform conditionals** - `win:`, `linux:`, `mac:`, `unix:`, `x64:`, `arm64:`, `!tag:` on any line.
 - **Precompiled headers** - `PCH:` field. Works on GCC, Clang, MSVC, Zig C++.
-- **C++20 modules** - `Modules { }` block. Partition support, `.pcm` caching.
-- **Static libraries** - `Kind: static`. Produces `.a` / `.lib`.
+- **C++20 modules** - `Modules { }` block. GCC and Clang support, basic MSVC support.
+- **Static and shared libraries** - `Kind: static` or `Kind: shared`.
 - **Incremental builds** - header tracking via `.d` files, flag-change invalidation, per-compiler object isolation.
 - **Parallel compilation** - `-j N`, defaults to `std::thread::hardware_concurrency()`.
 - **Response files** - automatic for commands over 30K chars. Windows-safe.
 - **`PreBuild { }` / `PostBuild { }` / `Copy { }`** - run scripts before/after the build, stage assets.
 - **`Fetch { }`** - quick clone-and-include for header-only libraries.
+- **Target triples** - `Target:` or `--target=<triple>` for Clang and Zig C/C++.
 
 ### Dev loop
 
 - `hm -b -w` - watch mode. Polls every 300ms, rebuilds on change, watches headers and `HelpMake.txt` itself.
-- `hm -t` - runs every config with `Test: true`, aggregates results, exits non-zero on failure.
+- `hm --test` - runs every config with `Test: true`, aggregates results, exits non-zero on failure.
 - `hm -b -r` - build and run in one command.
 - `--verbose` - per-file timings, full command lines.
 - `--debug` - parser trace, flag resolution, config inheritance.
@@ -182,15 +243,6 @@ Compiles C, C++, Zig, Go, Assembly, Rust, or anything with a CLI compiler. Built
 - ~50 KB binary - no runtime, no dependencies.
 
 ## Quick Start
-
-### From a template
-
-```bash
-hm --template list           # c, cpp, zig, go, raylib, sdl, sfml
-hm --template cpp my_app     # creates ./my_app with sources + HelpMake.txt
-cd my_app
-hm -b
-```
 
 ### Zero-config (no file)
 
@@ -287,7 +339,7 @@ Config: test-api {
 ```
 
 ```bash
-hm -t       # builds + runs both, exits 1 on any failure
+hm -t      # builds + runs both, exits 1 on any failure
 ```
 
 ### Generating compile_commands.json for clangd
@@ -312,7 +364,7 @@ Kind: static            # auto-detected from presence of main(
 Run: true               # never auto-detected
 PCH: include/pch.hpp    # never auto-detected
 Jobs: 8                 # default: all cores
-Test: true              # mark as a test target (hm -t)
+Test: true              # mark as a test target (hm --test)
 Depends: raylib, lua    # comma-separated dependency names
 ```
 
@@ -365,7 +417,7 @@ Run `hm --help` for the full list, or see [`docs/03-cli-reference.md`](docs/03-c
 Full toolchain notes: [`docs/04-toolchains.md`](docs/04-toolchains.md).
 
 ## Documentation
-
+The [Docs](https://gag91.github.io/HelpMake/)
 - [Getting started](docs/01-getting-started.md)
 - [HelpMake.txt reference](docs/02-helpmake-reference.md)
 - [CLI reference](docs/03-cli-reference.md)
@@ -377,7 +429,6 @@ Full toolchain notes: [`docs/04-toolchains.md`](docs/04-toolchains.md).
 - [Build directory layout](docs/09-build-directory.md)
 - [FAQ](docs/10-faq.md)
 - [Auto-detection](docs/11-auto-detection.md)
-- [Installation](docs/install.md)
 - [Changelog](docs/Change_Logs.md)
 
 ## Contributing

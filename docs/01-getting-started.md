@@ -85,43 +85,38 @@ int main() {
 ## 5. Build
 
 ```bash
-hm -b
+hm -b --verbose
 ```
 
-The first build compiles every `.cpp` file and links the result. You should see:
+The first build compiles every source file and links the result. It ends with a line like:
 
 ```text
-Compilation successful. Output file: build/app.exe
+  └─ Successful in 1.24s  →  build/app.exe
 ```
+
+Without `--verbose`, a successful build does not print this line.
 
 ## 6. Rebuild
 
-Run `hm -b` again:
+Run `hm -b --verbose` again:
 
 ```text
-[HelpMake] Skip (up to date): src/main.cpp
-Compilation successful. Output file: build/app.exe
+[HelpMake] Up to date  (1 files)
+  └─ src/main.cpp
 ```
 
-Nothing recompiled. Edit `src/main.cpp` and run `hm -b` again - only `main.cpp` recompiles before the link step runs.
+Nothing is recompiled. The link step still runs. If you edit `src/main.cpp`, it is recompiled before linking.
 
 ## 7. Watch mode
 
-Instead of running `hm -b` after every edit:
-
 ```bash
 hm -b --watch
-```
-
-HelpMake builds once, then watches every source, every directory listed in `Includes { }` (recursively), and `HelpMake.txt` itself. On save, it rebuilds within ~300ms and returns to watching. Ctrl+C exits.
-
-For the full dev loop:
-
-```bash
 hm -b --watch --run
 ```
 
-Edit → save → rebuild → run. No manual steps in between.
+HelpMake builds once, then checks the root input files, the include directories and the build file for changes about every 300ms. Press Ctrl+C to exit.
+
+Watch mode rebuilds the root configuration. It does not reload settings from `HelpMake.txt`: restart it after editing that file.
 
 ## 8. Auto-detection
 
@@ -159,20 +154,23 @@ Every auto-detected value warns in the `Info:` block so you can see exactly what
 HelpMake created a build cache folder:
 
 ```text
-build/HelpMake/
-├── gcc/
-│   ├── obj/
-│   │   ├── main.o
-│   │   └── main.d
-│   └── logs/
-│       └── app.txt
+build/HelpMake/gxx/
+├── .root.buildid
+├── obj/
+│   └── root/
+│       └── src/
+│           ├── main.cpp.o
+│           └── main.cpp.d
+└── logs/
+    ├── app.txt
+    └── raw/
 ```
 
-- **`obj/main.o`** - the compiled object file
-- **`obj/main.d`** - a depfile listing every header `main.cpp` includes. When one changes, `main.cpp` recompiles
-- **`logs/app.txt`** - the compiler output for this target, with ANSI colors stripped
+- **`main.cpp.o`** is the compiled object file.
+- **`main.cpp.d`** lists the headers used to decide when to recompile.
+- **`logs/`** holds the build logs.
 
-The directory is per-compiler (`gcc/`, `clang/`, `msvc/`, `zig-c++/`, etc.). Switching the compiler never mixes objects between toolchains.
+The directory depends on the toolchain, such as `gxx/`, `clangxx/`, `gcc/`, `clang/`, `msvc/` or `zig-c++/`.
 
 ## Next steps
 

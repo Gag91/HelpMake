@@ -6,14 +6,14 @@ HelpMake has native support for five toolchain families plus a fallback for anyt
 
 | Toolchain | Binary | Object ext | PCH | Modules | Static libs | Separate compile |
 |---|---|---|---|---|---|---|
-| GCC | `g++` | `.o` | ✅ `.gch` | ✅ | ✅ `ar` | ✅ |
-| Clang | `clang++` | `.o` | ✅ `.pch` | ✅ | ✅ `ar` | ✅ |
-| MSVC | `cl.exe` | `.pch` | ✅ (basic) | ✅ `lib.exe` | ✅ |
-| Zig | `zig` | *(none)* | ❌ | ❌ | ❌ | ❌ |
+| GCC | `gcc` / `g++` | `.o` | ✅ `.gch` | ✅ (C++) | ✅ `ar` | ✅ |
+| Clang | `clang` / `clang++` | `.o` | ✅ `.pch` | ✅ (C++) | ✅ `ar` | ✅ |
+| MSVC | `cl.exe` | `.obj` | ✅ `.pch` | ✅ basic | ✅ `lib.exe` | ✅ |
+| Zig | `zig` | none | ❌ | ❌ | ❌ | ❌ |
 | Zig C++ | `zig c++` | `.o` | ✅ `.pch` | ❌ | ✅ `ar` | ✅ |
 | Zig CC | `zig cc` | `.o` | ✅ `.pch` | ❌ | ✅ `ar` | ✅ |
+| Go | `go` | none | ❌ | ❌ | ❌ | ❌ |
 | Generic | any | `.o` | ❌ | ❌ | ✅ `ar` | ✅ |
-| Go | `go` | *(none)* | ❌ | ❌ | ❌ | ❌ |
 
 **MSVC modules:** basic support - single modules and cross-imports work. Module partitions (`export module A:P;`) are not supported; MSVC needs `/internalPartition` on the partition file and per-partition `/reference` on consumers, which HelpMake doesn't emit yet.
 

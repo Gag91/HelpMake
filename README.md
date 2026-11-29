@@ -43,7 +43,7 @@ Flags {
 hm -b           # build
 hm -b -w -r     # rebuild on save + run after every build
 hm -b --dry-run # preview build commands without executing them
-hm test         # run every config marked Test: true
+hm -t         # run every config marked Test: true
 ```
 
 ## Why not CMake?
@@ -114,14 +114,13 @@ install.bat
 ### Uninstall:
 Delete `~/.local/share/HelpMake` (or `%USERPROFILE%\HelpMake`), remove `hm` from `~/.local/bin` (or `%USERPROFILE%\.local\bin`), and remove the corresponding line from your shell profile or user `PATH`.
 
-## What's new in 12.4.0
-
-- **Zero-config builds.** `hm -b` with no `HelpMake.txt` now works. Compiler, version, sources, includes, link flags, kind, and output are all inferred. See [Auto-detection](docs/11-auto-detection.md).
-- **`autoLinkFlags`** - reads `#include <thread>` and adds `-pthread`; `<cmath>` → `-lm`; `<curl/curl.h>` → `-lcurl`; MSVC gets `.lib` equivalents where they exist.
-- **`autoKind`** - scans for `main(` (properly word-bounded) and picks `executable` vs `static`.
-- **`autoOutput`** - infers output name from `Cargo.toml`, `go.mod`, `package.json`, `pyproject.toml`, `setup.py`, `build.zig`, `meson.build`, `CMakeLists.txt`, `pom.xml`, `build.gradle`, `*.csproj`, `main.*`, or the directory name.
-- **Companion source detection** - `#include "foo.hpp"` now pulls `foo.cpp` in automatically when it exists.
-- **`Info:` block formatting** - multi-line auto-detection warnings align their continuation lines, sorted to the bottom of the warning list.
+## What's new
+- Improved build output UI.
+- Updated the demo GIF and documentation.
+- `--template` for creating new projects.
+- `shared` target kind.
+- `--target` flag and `Target:` field.
+- Response file support for object compile commands.
 
 [Full changelog →](docs/Change_Logs.md)
 
@@ -165,18 +164,19 @@ Compiles C, C++, Zig, Go, Assembly, Rust, or anything with a CLI compiler. Built
 - **`Set { }` variables** - `[[name]]` expansion everywhere, `--var NAME=VALUE` CLI override for CI.
 - **Platform conditionals** - `win:`, `linux:`, `mac:`, `unix:`, `x64:`, `arm64:`, `!tag:` on any line.
 - **Precompiled headers** - `PCH:` field. Works on GCC, Clang, MSVC, Zig C++.
-- **C++20 modules** - `Modules { }` block. Partition support, `.pcm` caching.
-- **Static libraries** - `Kind: static`. Produces `.a` / `.lib`.
+- **C++20 modules** - `Modules { }` block. GCC and Clang support, basic MSVC support.
+- **Static and shared libraries** - `Kind: static` or `Kind: shared`.
 - **Incremental builds** - header tracking via `.d` files, flag-change invalidation, per-compiler object isolation.
 - **Parallel compilation** - `-j N`, defaults to `std::thread::hardware_concurrency()`.
 - **Response files** - automatic for commands over 30K chars. Windows-safe.
 - **`PreBuild { }` / `PostBuild { }` / `Copy { }`** - run scripts before/after the build, stage assets.
 - **`Fetch { }`** - quick clone-and-include for header-only libraries.
+- **Target triples** - `Target:` or `--target=<triple>` for Clang and Zig C/C++.
 
 ### Dev loop
 
 - `hm -b -w` - watch mode. Polls every 300ms, rebuilds on change, watches headers and `HelpMake.txt` itself.
-- `hm test` - runs every config with `Test: true`, aggregates results, exits non-zero on failure.
+- `hm --test` - runs every config with `Test: true`, aggregates results, exits non-zero on failure.
 - `hm -b -r` - build and run in one command.
 - `--verbose` - per-file timings, full command lines.
 - `--debug` - parser trace, flag resolution, config inheritance.
@@ -292,7 +292,7 @@ Config: test-api {
 ```
 
 ```bash
-hm test       # builds + runs both, exits 1 on any failure
+hm --test       # builds + runs both, exits 1 on any failure
 ```
 
 ### Generating compile_commands.json for clangd
@@ -317,7 +317,7 @@ Kind: static            # auto-detected from presence of main(
 Run: true               # never auto-detected
 PCH: include/pch.hpp    # never auto-detected
 Jobs: 8                 # default: all cores
-Test: true              # mark as a test target (hm test)
+Test: true              # mark as a test target (hm --test)
 Depends: raylib, lua    # comma-separated dependency names
 ```
 

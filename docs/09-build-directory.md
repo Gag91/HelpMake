@@ -46,7 +46,7 @@ build/HelpMake/
 
 ## Per-compiler isolation
 
-Every toolchain gets its own subtree: `build/HelpMake/gcc/`, `build/HelpMake/clang/`, `build/HelpMake/msvc/`, `build/HelpMake/zig-c++/`, `build/HelpMake/zig-cc/`.
+Each toolchain has its own folder: `gxx/`, `clangxx/`, `gcc/`, `clang/`, `msvc/`, `zig-c++/` or `zig-cc/`. Objects are further separated into `obj/root/` or `obj/<config>/`. Build markers are named `.root.buildid` or `.<config>.buildid`.
 
 **Why this matters:** object files from different compilers are not link-compatible. A `.o` from `g++` links with `libstdc++`; a `.o` from `zig c++` links with `libc++`. Linking them together fails with hundreds of "undefined reference to `std::__1::basic_string`" errors - or worse, links but crashes at runtime.
 
@@ -58,23 +58,13 @@ By isolating object directories per compiler:
 
 ## Log locations
 
-Per-target logs:
-```text
-build/HelpMake/<compiler>/logs/<output-base>.txt
-```
+| File | Contents |
+|---|---|
+| `build/HelpMake/<toolchain>/logs/raw/<output>_<source_path>.raw` | Output for one source file; path separators become `_` |
+| `build/HelpMake/<toolchain>/logs/raw/<output>.txt` | Raw link or one-shot output |
+| `build/HelpMake/<toolchain>/logs/<output>.txt` | The link or one-shot log without ANSI colors |
 
-Where `<output-base>` is the output path's basename without extension. For `Output: build/app.exe`, the log is `build/HelpMake/gcc/logs/app.txt`.
-
-Two files per build:
-
-- `.txt` - ANSI color codes stripped; safe for `grep`, `less`, CI artifact upload
-- `.raw` - the raw compiler output including escapes
-
-When a build fails, HelpMake prints the log path in the error message:
-```text
-Compilation Failed
-See Logs: build/HelpMake/gcc/logs/app.txt
-```
+For compile errors, check the per-file `.raw` log. The cleaned log does not collect these errors and may contain older link output.
 
 ## Response files
 

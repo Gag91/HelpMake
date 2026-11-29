@@ -15,7 +15,7 @@ You can combine multiple boolean short flags into a single argument to save keys
 
 If you need to pass a value (like a compiler or output name) in a group, it **must be the last flag** in the group, followed immediately by the value, and it **must be uppercase**:
 *   `hm -bC=clang++` (build with Clang)
-*   `hm -bO app.exe` (build and set output to app.exe)
+*   `hm -bO=app.exe` (build and set the output)
 *   `hm -bJ4` (build with 4 jobs)
 
 *Rule of thumb:* Lowercase short flags are toggles (`-v`, `-d`, `-q`). Uppercase short flags take values (`-C`, `-V`, `-O`, `-J`).
@@ -67,6 +67,9 @@ If you need to pass a value inside a group, use the uppercase letter at the end 
 | `-L` | `-L<path>` | `hm -bL=lib` | Add a library search path |
 | `-F` | `-F<flag>` | `hm -bF=-O3` | Add a raw compiler flag |
 
+Other grouped value flags: `-M` (modules), `-P` (input), `-E` (pre-build), `-A` (post-build), `-H` (PCH) and `-X` (linker).
+Inside a group, `j` means `--json`. A standalone `-j` sets parallel jobs.
+
 ### Subcommands vs Flags
 HelpMake supports both subcommands and flags to fit different workflows:
 
@@ -74,7 +77,7 @@ HelpMake supports both subcommands and flags to fit different workflows:
 | :--- | :--- | :--- |
 | Build | `hm -b` | `hm --build` |
 | Test | `hm -t` | `hm --test` |
-| Clean | `hm -c` | `hm --clean` |
+| Clean | none | `hm --clean` |
 | Watch | `hm -w` | `hm --watch` |
 | Help | `hm -h` | `hm --help` |
 | Version | `hm -v` | `hm --version` |
@@ -104,6 +107,8 @@ HelpMake supports both subcommands and flags to fit different workflows:
 | `--update-lock` | Resolve Git dependencies and write `HelpMake.lock` without building |
 | `--gen <name>` | Emit a build file for another tool. See [Generators](#generators). |
 | `--template <tmp> [name]` | Create a new project from a template. `hm --template list` shows the available templates. See [Project templates](#project-templates). |
+| `--check` | Validate `HelpMake.txt` without building |
+| `-dumpversion` | Print only the version number |
 
 ## Project templates
 
@@ -130,48 +135,27 @@ Template names are case-insensitive. HelpMake refuses to run if the target direc
 
 ## Testing
 
-`hm -t` builds and runs every config marked with `Test: true`:
+`hm -t` builds and runs every config marked with `Test: true`.
 
 ```bash
 hm -t
 hm -t --verbose
+hm -t --quiet
 hm -t --frozen
+hm -t -f=tests.txt
 ```
-
-Configs are discovered via the `Test: true` field - a name match (`test-*`) is not how membership is decided. Add `Test: true` to any `Config: { }` block to include it:
 
 ```txt
 Config: smoke {
     Test: true
-    Compiler: g++
-    Output: build/smoke.exe
+    Output: build/smoke
     InputFiles { tests/smoke.cpp }
-    Flags { -Wall }
 }
 ```
 
-Output format:
+Each test shows `PASS` or `FAIL` with its time. A config whose compiler is not found shows `SKIP`. The summary counts passed, failed and skipped tests. Build and test failures are currently both reported as `exit code 1`.
 
-```text
-[HelpMake] Test suite: 3 configs
-
-  test-clang-modules   PASS  0.42s
-  test-gcc-modules     PASS  0.31s
-  test-platform        PASS  0.15s
-
-  3 passed, 0 failed, 0.88s total
-```
-
-A failing test binary (non-zero exit) shows `FAIL exit code N`, and a compile failure shows `FAIL build failed`. The failure block after the summary lists which tests failed and where their logs live:
-
-```text
-Failures:
-  test-clang-modules   exit code 1
-
-  See logs under build/HelpMake/*/logs/
-```
-
-Configs are run alphabetically (`std::map` iteration order). Each test binary is executed with the working directory of `hm` itself. `--quiet` prints only the summary and failures block.
+The exit code is `1` if any test fails. Skipped tests do not cause failure. Tests run in alphabetical order.
 
 ## Clean commands
 
@@ -189,11 +173,7 @@ Exit code is `0` on success, `1` if any path couldn't be removed (locked file, p
 
 ## Response files
 
-When a link command exceeds 30,000 characters (Windows caps `CreateProcessA` at 32,767), `hm` writes arguments to `build/HelpMake/<comp>/<baseName>.rsp` and passes `@file.rsp` to the compiler. This is transparent - nothing in your `HelpMake.txt` needs to change. Under `--verbose`, `hm` prints:
-
-```text
-[HelpMake] Link command too long (32450 chars); using response file: build/HelpMake/gcc/app.rsp
-```
+When a compile or link command is longer than 8,000 characters, HelpMake writes its arguments to a `.rsp` file and passes `@file.rsp` to the tool. Object response files are stored beside the objects. The link response file is `build/HelpMake/<toolchain>/<output>.rsp`.
 
 Response files are compatible with GCC, Clang, MSVC, and GNU ar. On Linux/macOS the limit is high enough that this rarely triggers (`ARG_MAX` is 2MB).
 
@@ -235,6 +215,9 @@ hm -b -C="zig cc"
 | `--linker=<name>` | Use a faster linker such as `mold` or `lld` (Linux/macOS). Same as the `Linker:` field. |
 | `--strip` | Run `strip` on the final binary to shrink release builds. Ignored on MSVC. Same as `Strip: true`. |
 | `--ccache` | Wrap compiler invocations with `ccache` to speed up incremental builds. Falls back to a normal compile, with a warning, if `ccache` is not installed. Same as `Ccache: true`. |
+| `--target=<triple>` | Set the target triple (Clang and Zig C/C++) |
+| `--kind=<kind>` | `executable`, `static` or `shared` |
+| `--sep=false` | One-shot compile |
 
 ### Build flags
 

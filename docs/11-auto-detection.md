@@ -125,7 +125,7 @@ Runs `<compiler> -dumpversion`, parses the major version, and picks the newest s
 * For Zig toolchains, detects the LLVM version that Zig ships and uses the same Clang minimums.
 
 ### Input files
-If no `src/`, `source/`, `code/`, or `app/` directory exists, walks `.` recursively. Otherwise walks the first one found (plus the project root for top-level sources).
+HelpMake scans every existing `src/`, `source/`, `code/` and `app/` directory, plus top-level files. If none of these directories exists, it scans `.` recursively.
 
 **Excluded directories:** `.git`, `.hg`, `.svn`, `.vs`, `.cache`, `.idea`, `.gitlab`, `.github`, `build`, `bin`, `obj`, `out`, `dist`, `target`, `node_modules`, `vendor`, `third_party`, `external`, `deps`, `dep`, `lib`, `libs`, `include`, `includes`, `test`, `tests`, `examples`, `demos`, `playground`, `scratch`, `tmp`, `temp`.
 
@@ -135,12 +135,14 @@ Sources are filtered by the detected compiler's language group - a `g++` build o
 
 ### Kind
 
-Scans every C-family source for a valid entry-point function. Recognized names:
+An explicit output extension decides the kind first: `.so`, `.dylib` or `.dll` means `shared`; `.a` or `.lib` means `static`; `.exe` means `executable`.
 
-- `main` - standard C/C++ entry point
-- `WinMain` - Windows GUI entry point (`int WINAPI WinMain(...)`)
-- `wmain` - wide-character main (`int wmain(int, wchar_t**)`)
-- `_tmain` - MSVC TCHAR main
+Otherwise, HelpMake scans C-family sources for an entry point:
+
+- `main`
+- `WinMain`
+- `wmain`
+- `_tmain`
 
 Word boundaries are enforced (`domain(`, `mainHelper(`, `main_loop(` are rejected). Whitespace between the name and `(` is allowed, and multi-line signatures work (`int main\n(int, char**)` is detected).
 
@@ -180,6 +182,8 @@ Reads every **angle-bracket** `#include <...>` line in every source and adds the
 | `<fmt/core.h>` | `-lfmt` | `fmt.lib` |
 | `<sqlite3.h>` | `-lsqlite3` | `sqlite3.lib` |
 | `<expat.h>` | `-lexpat` | `expat.lib` |
+| `<filesystem>`, `<experimental/filesystem>` | `-lstdc++fs` | *(skip)* |
+| `<stacktrace>` | `-lstdc++_libbacktrace` | *(skip)* |
 
 Malformed lines are skipped: `#includefoo` (no space), `#include_next <...>` (GCC extension), and quoted variants are ignored.
 
@@ -189,20 +193,20 @@ MSVC `.lib` detection only works if the `.lib` is already in a directory `link.e
 
 ### Output
 Reads in priority order:
-1. `Cargo.toml` - `[package] name = "..."`
-2. `go.mod` - `module github.com/user/app` (last path component)
-3. `package.json` - `"name": "..."`
-4. `pyproject.toml` - `[project]` or `[tool.poetry] name = "..."`
-5. `setup.py` - `name="..."`
-6. `build.zig` - `addExecutable(.{ .name = "...", ... })`
-7. `meson.build` - `project('...', ...)`
-8. `CMakeLists.txt` - `project(...)`
-9. `pom.xml` - `<artifactId>...</artifactId>`
-10. `build.gradle` / `build.gradle.kts` - `rootProject.name = "..."`
-11. `*.csproj` / `*.fsproj` / `*.vbproj` - file stem
-12. `main.*` in `InputFiles { }` - uses `main`
-13. **Directory name** - the current directory's basename, **unless** it is a generic name (`build`, `out`, `dist`, `bin`, `tmp`, `temp`, `src`). Running `hm -b` from inside `build/` will not produce `build.exe`.
-14. **Fallback** - `a.out` (Unix) or `a.exe` (Windows)
+1. `CMakeLists.txt`
+2. `Cargo.toml`
+3. `go.mod`
+4. `package.json`
+5. `pyproject.toml`
+6. `setup.py`
+7. `build.zig`
+8. `meson.build`
+9. `pom.xml`
+10. `build.gradle` / `build.gradle.kts`
+11. `*.csproj` / `*.fsproj` / `*.vbproj`
+12. A `main.*` input file
+13. The directory name, unless it is `build`, `out`, `dist`, `bin`, `tmp`, `temp` or `src`
+14. `a.out` (Unix) or `a.exe` (Windows)
 
 On Windows, `.exe` is appended. Output is placed in the current directory; use `Output: build/...` to change that.
 

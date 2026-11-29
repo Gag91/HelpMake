@@ -37,19 +37,19 @@ The savings grow with header size - for a header including `<vector>`, `<string>
 ## How the cache works
 
 Cache location:
+
 ```text
-build/HelpMake/headers/<compiler-name>/<header-basename><pch-ext>
+build/HelpMake/headers/<toolchain>/<header-filename><pch-ext>
+build/HelpMake/headers/<toolchain>/<config>/<header-filename><pch-ext>
 ```
 
-Examples:
+The first form is for the root build and the second for a named config. Examples:
+
 ```text
-build/HelpMake/headers/gcc/pch.hpp.gch
-build/HelpMake/headers/clang/pch.hpp.pch
+build/HelpMake/headers/gxx/pch.hpp.gch
+build/HelpMake/headers/clangxx/pch.hpp.pch
 build/HelpMake/headers/msvc/pch.hpp.pch
-build/HelpMake/headers/zig-c++/pch.hpp.pch
-build/HelpMake/headers/zig-cc/pch.hpp.pch
 ```
-Per-toolchain, so switching `Compiler:` never reuses a foreign PCH. The old cache is left in place and skipped.
 
 ### Invalidation
 

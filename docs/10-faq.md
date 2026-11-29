@@ -16,7 +16,7 @@ Four common causes, in order of likelihood:
 
 4. **You're running `hm --clean` in CI or a script.** `--clean` deletes `build/HelpMake/` including all objects. Look at your build script.
 
-If all four are ruled out, run `hm -b --debug --rebuild` once, then `hm -b --debug`. The second build should show `Skip (up to date)` for every file. If not, paste the output in a GitHub issue.
+If all four are ruled out, run `hm -b --debug --rebuild` once, then `hm -b --debug`. The second build should show `up to date` for every file. If not, paste the output in a GitHub issue.
 
 ## Why does changing Compiler: trigger a full rebuild?
 
@@ -129,16 +129,10 @@ If the error persists after `--clean`, check your `HelpMake.txt` for multiple `C
 ## How do I see the exact compiler command being run?
 
 ```bash
-hm -b --verbose
+hm -b --debug --rebuild
 ```
 
-Every compile and link command prints:
-
-```text
-[HelpMake] Object Command: g++ -std=c++20 -Iinclude -Wall -fdiagnostics-color=always -xc++ -c src/main.cpp -o build/HelpMake/gcc/obj/main.o -MMD
-[HelpMake] Link Command: g++ -std=c++20 -Iinclude -Wall build/HelpMake/gcc/obj/main.o -o build/app.exe
-```
-Use `--debug` for even more detail (parser trace, config discovery, flag splits).
+`--debug` prints the compile and link commands. `--rebuild` ensures every file shows its compile command.
 
 ## How do I use HelpMake as a library?
 
@@ -380,6 +374,8 @@ You have `#include <thread>`, `<mutex>`, `<atomic>`, `<condition_variable>`, `<f
 | `<fmt/core.h>` | `-lfmt` |
 | `<sqlite3.h>` | `-lsqlite3` |
 | `<expat.h>` | `-lexpat` |
+| `<filesystem>` / `<experimental/filesystem>` | `-lstdc++fs` |
+| `<stacktrace>` | `-lstdc++_libbacktrace` |
 
 Only **angle-bracket** includes trigger the flag — `#include "pthread.h"` (a local file) is ignored, and so is any include inside a comment (`/* #include <pthread.h> */`).
 

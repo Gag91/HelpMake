@@ -2,7 +2,7 @@
 
 The complete specification of the `HelpMake.txt` file format.
 
-- **`#`** starts a comment; everything after it on the line is ignored
+- **`#`** starts a comment, except inside double quotes. Use `##` to produce a literal `#`.
 - Keys are case-sensitive
 - Both inline and block forms are accepted for list fields
 
@@ -22,20 +22,32 @@ Anything outside a block is parsed as a root-level field. Anything inside a `Con
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `Compiler:` | string | *(required)* | Any compiler name or path. See [Toolchains](04-toolchains.md). |
-| `Version:` | string | *(empty)* | Standard flag passed as `-<value>`. Example: `std=c++20` becomes `-std=c++20`. |
-| `Output:` | string | `a.exe` on Windows, `a.out` elsewhere | Path to the final binary or archive. If you omit the extension, HelpMake automatically appends `.exe` (Windows), `.a` (Unix static), or `.lib` (MSVC static). |
-| `Kind:` | `executable` or `static` | `executable` | See [Static libraries](08-static-libs.md). |
-| `Run:` | bool | `false` | If true, run the binary after a successful build. |
-| `PCH:` | string | *(empty)* | Path to a precompiled header. See [PCH](06-pch.md). |
-| `Jobs:` | integer | `0` (auto) | Number of parallel compile jobs. `0` uses `std::thread::hardware_concurrency()`. |
-| `Depends:` | list | *(empty)* | Comma-separated dependency names. Pulls in `Dependency: <name> { }` blocks. See [Dependencies](#dependency-blocks). |
-| `Sanitize:` | string | *(empty)* | Comma-separated sanitizers for GCC/Clang/MSVC (e.g., `address`, `undefined`). Adds `-fsanitize=...`, `-fno-omit-frame-pointer` and `-g` on GCC/Clang, and `/fsanitize=...` on MSVC. |
-| `Strip:` | bool | `false` | If true, runs `strip` on the final binary to reduce its size. Ignored on MSVC. CLI: `--strip`. |
-| `Ccache:` | bool | `false` | If true, wraps compiler invocations with `ccache`. If `ccache` is not on `PATH`, HelpMake warns and compiles normally. CLI: `--ccache`. |
-| `Linker:` | string | *(empty)* | Use an alternative linker such as `mold` or `lld` (Linux/macOS). Passed to GCC/Clang as `-fuse-ld=<name>`. CLI: `--linker=<name>`. Combine with a conditional to make it optional, e.g. `!win: ?mold: Linker: mold`. |
+| `Compiler:` | string | auto-detected | Compiler name or path |
+| `Version:` | string | auto-detected | Standard flag, such as `std=c++20` |
+| `Output:` | string | auto-detected | Path to the output file |
+| `Kind:` | `executable`, `static`, `shared` | auto-detected | Type of output |
+| `Target:` | string | empty | Target triple. Clang and Zig C/C++ support it; GCC and MSVC show a warning |
+| `Run:` | flag | off | Any `Run:` line enables it, including `Run: false`. Remove the line to disable it |
+| `PCH:` | string | empty | Precompiled header path |
+| `Jobs:` | integer | `0` | Parallel compile jobs; `0` is automatic |
+| `Depends:` | list | empty | Dependencies, configs or tasks |
+| `Sanitize:` | string | empty | Use one comma-separated value, such as `address,undefined` |
+| `Strip:` | bool | `false` | Run `strip` on the output. Ignored on MSVC |
+| `Ccache:` | bool | `false` | Use `ccache` if available |
+| `Linker:` | string | empty | Alternative linker, such as `mold` or `lld` (GCC/Clang) |
+| `Gen:` | string | empty | `ninja`, `cmake`, `.clangd`, `json` or `compile_commands` |
 
-Boolean fields can be set with `true` / `false`.
+`Target:` and `Linker:` in the file currently override their command-line flags.
+
+If the output has no extension, HelpMake normalizes it:
+
+| Kind | GCC-style toolchains | MSVC |
+|---|---|---|
+| `executable` | `.exe` added on Windows | unchanged |
+| `static` | `lib` prefix and `.a` | `.lib` |
+| `shared` | `lib` prefix and `.so` (`.dylib` on macOS) | `.dll` |
+
+On Windows with MinGW, specify `.dll` explicitly for shared libraries.
 
 ### Inline vs block
 
@@ -58,36 +70,44 @@ Includes {
 ```
 Use the block form when you have more than two items, or when you want to add a comment next to each item.
 
-### Platform Conditionals
+### Conditionals
 
-Any line in a scalar field, block, or `Set { }` can be prefixed with a platform tag. If the tag matches the current platform at build time, the tag is stripped and the line is processed normally. Otherwise, the line is skipped entirely.
+Prefix a line with a condition. If it does not match, the line is skipped.
 
 ```txt
 Flags {
     -Wall
-    win: /W4
-    linux: -Wextra -fPIC
-    mac: -Wextra
-    x64: -march=native
-    !unix: -DWINDOWS_ONLY
+    linux: -fPIC
+    !win: -DNOT_WINDOWS
+    gcc: -Wextra
 }
+
+!win: ?mold: Linker: mold
 ```
 
-### Advanced Conditionals
-
-You can prefix any line with a condition. If it doesn't match, the line is skipped. You can also nest them (`!win: ?mold: Linker: mold`).
-
-| Tag | Description |
+| Tag | Matches |
 |---|---|
-| `win:`, `linux:`, `mac:` | OS platform conditionals |
-| `gcc:`, `clang:`, `msvc:` | Applies only if that compiler is active |
-| `?program:` | Applies if the program exists in `PATH` (e.g., `?git:`) |
-| `?file.ext:` | Applies if the file exists on disk (e.g., `?config.json:`) |
-| `!<tag>:` | Negates the condition |
+| `win`, `windows` | Windows |
+| `linux` | Linux |
+| `mac`, `darwin`, `macos`, `osx` | macOS |
+| `unix` | Any non-Windows platform |
+| `x64`, `x86_64`, `amd64` | 64-bit x86 |
+| `arm64`, `aarch64` | ARM64 |
+| `x86`, `i386`, `i686` | 32-bit x86 |
+| `gcc` | GCC (`gcc` or `g++`) |
+| `g++` | `g++` |
+| `clang` | Clang (`clang` or `clang++`) |
+| `clang++` | `clang++` |
+| `msvc`, `cl` | MSVC |
+| `?program` | The program exists in `PATH` |
+| `?file.ext` | The file exists |
+| `!<tag>` | Negation |
 
-#### `Task { }`
+Conditions can be chained. Platform tags check the machine running `hm`, not the target set by `Target:`.
 
-Runs shell commands incrementally. Great for running NPM, Python, or CMake.
+`Task: name { }`
+
+A named group of shell commands. A task runs only when its name is listed in `Depends:`.
 
 ```txt
 Task: build_web {
@@ -95,19 +115,20 @@ Task: build_web {
     Generate: web/dist/bundle.js
     npm run build
 }
+
+Depends: build_web
 ```
 
-**Check:** (Inputs): Timestamps of these files are compared.
+- `Check:` lists input files.
+- `Generate:` names the output file.
+- A task runs when its output is missing, its commands or output setting change, or a checked file is newer.
+- Without `Generate:`, a `.time` file in `build/HelpMake/tasks/` is used.
+- Each command runs separately, so `cd` does not carry to the next line.
+- Commands cannot contain `}` because it closes the block.
 
-**Generate:** (Outputs): If this file is older than the inputs, the task runs.
+`PkgConfig { }`
 
-If `Generate:` is omitted, a `.time` file is created in `build/HelpMake/tasks/` to track the inputs.
-
-**Depends:** works exactly like it does in `Config { }`.
-
-#### `PkgConfig { }`
-
-Automatically fetch cflags and libs for Linux/macOS packages.
+Adds the output of `pkg-config --cflags --libs` for each package. HelpMake warns if `pkg-config` is missing or fails.
 
 ```txt
 PkgConfig {
@@ -116,31 +137,17 @@ PkgConfig {
 }
 ```
 
-#### Recognized Tags
+`Gen { }`
 
-| Tag | Matches |
-| :--- | :--- |
-| `win`, `windows` | Windows |
-| `linux` | Linux |
-| `mac`, `darwin`, `macos`, `osx` | macOS |
-| `unix` | Any non-Windows platform |
-| `x64`, `x86_64`, `amd64` | 64-bit x86 |
-| `arm64`, `aarch64` | ARM64 |
-| `x86`, `i386`, `i686` | 32-bit x86 |
-| `!<tag>` | Negation (e.g., `!win:` means "anything but Windows") |
+Generates files for other tools during parsing.
 
-#### Supported Features
-
-Platform tags work on:
-* **Scalar fields:** `win: Output: build/app.exe`  `linux: Output: build/app`
-* **Block entries:** `win: /W4` inside `Flags { }`
-* **Set { } variables:** `win: PATH_SEP: `  `unix: PATH_SEP: `
-* **Config: name { } blocks:** Any line inside them
-
-#### Limitations & Details
-
-* **Not supported:** Nested tags (e.g., `win: x64: ...`) and compound conditions (e.g., `win & x64:`).
-* **Cross-compilation:** Tags check the platform executing `hm`, not the target triple. `hm --target=...` does not exist yet.
+```txt
+Gen {
+    ninja
+    cmake
+    compile_commands
+}
+```
 
 ### Blocks
 `InputFiles { }`
@@ -248,9 +255,9 @@ Copy {
 }
 ```
 Syntax: source -> destination. Supports:
-Single files: src -> dest - copied into dest/ if it's a directory
-Directories: src/ -> dest/ - recursive copy
-Globs: *.json -> dest/ - every matching file in the source directory
+- Single file: `src -> dir` copies the file into `dir/`.
+- Directory: `src/ -> dest/` copies recursively.
+- Glob: `config/*.json -> dest/` copies matching files. `dest/` must already exist.
 Missing sources are a fatal error.
 
 `Package { }`
@@ -316,7 +323,11 @@ Config: release {
     Output: build/release.exe
 }
 ```
-Each config inherits every field from the root and overrides only what it explicitly sets. Fields inherited: Compiler, Version, Output, Flags, InputFiles, Includes, Modules, Kind, PreBuild, PostBuild, Copy, Arguments, PCH, Jobs.
+A config inherits these settings when it does not set its own: `Compiler`, `Version`, `Output`, `Flags`, `InputFiles`, `Includes`, `Modules`, `Kind`, `PreBuild`, `PostBuild`, `Copy`, `Depends` and tasks.
+
+It also inherits these enabled options: verbose, debug, dry-run, quiet, notify, rebuild, json and time. Disabling separate compilation is inherited too.
+
+`PCH`, `Jobs`, `Run`, `Target`, `Linker`, `Sanitize`, `Strip`, `Ccache`, `PkgConfig`, `Package` and `Subset` are not inherited. Set them inside each config that needs them. This currently also applies to command-line options such as `--run` and `--strip`.
 
 Build them:
 
@@ -358,6 +369,7 @@ Subset {
 }
 ```
 You can also use the inline field: `Subset: libs/math`.
+Subsets require `hm` in `PATH` and run before `PreBuild`.
 A failing subset aborts the root build.
 
 ### Common gotchas

@@ -2,6 +2,30 @@
 
 All notable changes to HelpMake.
 
+## [12.5.2] - 2026-11-29
+
+### Changed
+- Improved build output UI.
+- Updated the demo GIF and documentation.
+
+### Fixed
+- Small fixes.
+
+## [12.5.1] - 2026-11-26
+
+### Added
+- `--template` for creating new projects.
+- `shared` target kind.
+- `--target` flag and `Target:` field.
+- Response file support for object compile commands.
+
+### Changed
+- Updated parsing, kind detection and auto-detection order.
+- Improved test output colors.
+
+### Fixed
+- Added missing source files to the install files.
+
 ## [12.5.0] - 2026-11-15
 
 ### Added
@@ -147,7 +171,7 @@ All notable changes to HelpMake.
 
 ### Added
 
-- **`hm test`** - build and run every config marked with `Test: true`
+- **`hm --test`** - build and run every config marked with `Test: true`
   - Prints pass/fail per test with timing, aggregates the result, exit code 1 on any failure (CI-ready)
   - `--verbose` / `--debug` show per-file compile output for each test; `--quiet` shows only the summary
   - Test binaries are actually **executed** (a config that builds but returns non-zero reports FAIL)
@@ -160,7 +184,7 @@ All notable changes to HelpMake.
 - **`hm --clean-all` deletes `build/HelpMake/` and `gcm.cache/`**, not all of `build/`. User-placed files under `build/` (assets, configs) are preserved
 - **Clean commands return exit code** - a failed clean exits 1 with a per-path error, instead of printing "Cleaned X" and exiting 0
 - **`Fetch { }` is now idempotent** - clones only if the target directory doesn't exist. Failed clones clean up so retry works. Missing `-> subdir` paths abort at parse time
-- **`hm test` output** - aligned columns, green/red status, reason column (`build failed` vs `exit code N`), failure log paths at the bottom
+- **`hm --test` output** - aligned columns, green/red status, reason column (`build failed` vs `exit code N`), failure log paths at the bottom
 
 ### Fixed
 

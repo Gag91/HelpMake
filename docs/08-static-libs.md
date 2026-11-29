@@ -123,16 +123,26 @@ Config: app {
 }
 ```
 
-Build both, in order:
+To build the library automatically before the app, add this line inside `Config: app`:
+
+```txt
+Depends: math-lib
+```
+
 ```bash
-hm -b --config math-lib
 hm -b --config app
 ```
 
-`app` requires `math-lib` to be built first - HelpMake doesn't (yet) have inter-config dependencies, so the CI script handles ordering:
-```bash
-hm -b --config math-lib && hm -b --config app
+You still need the `-Lbuild` and `-lmath` flags. A config cannot depend on itself. Avoid longer cycles such as A → B → A: they are not reported.
+
+## Shared libraries
+
+```txt
+Kind: shared
+Output: build/libmath.so
 ```
+
+GCC-style toolchains add `-fPIC` when compiling and `-shared` when linking. Use a `.dylib` output on macOS and `.dll` on Windows.
 
 ## Gotcha: --no-sep incompatible with Kind: static
 

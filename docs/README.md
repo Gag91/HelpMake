@@ -5,6 +5,8 @@ HelpMake is a lightweight, language-agnostic build system. It compiles C, C++, Z
 ## Getting started
 
 - [Installation and quick start](01-getting-started.md)
+- [Installation](install.md)
+- [VS Code extension](12-vscode-extension.md)
 
 ## Reference
 
