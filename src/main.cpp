@@ -329,10 +329,17 @@ int main(int argc, char *argv[]) {
         hp::printlnCl(std::format("  {:.2f}s total", total), summaryColor);
 
         if (!failures.empty()) {
-            hp::printlnCl("\nFailures:", hp::RED);
-            for (const auto &[name, reason] : failures)
-                hp::printlnCl(std::format("  {:<20} {}", name, reason), hp::RED);
-
+            std::size_t i = 0, f_total = failures.size();
+            hp::printCl("Failures:\n", hp::RED);
+            for (const auto &[name, reason] : failures) {
+                bool isLast = (i == f_total - 1);
+                std::cout << hp::getColorCode(hp::BRIGHT_BLACK)
+                          << "  " << (isLast ? "└─ " : "├─ ")
+                          << hp::getColorCode(hp::RED)
+                          << std::format("{:<20} {}", name, reason)
+                          << hp::getColorCode(hp::RESET) << '\n';
+                ++i;
+            }
             hp::printlnCl("\n  See logs under build/HelpMake/*/logs/", hp::YELLOW);
         }
 
