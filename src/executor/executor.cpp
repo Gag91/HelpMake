@@ -1355,8 +1355,22 @@ Config Parser::inheritConfig(const Config &child) {
         local.v_Flags = cfg.v_Flags;
     if (local.v_inputFiles.empty())
         local.v_inputFiles = cfg.v_inputFiles;
+
     if (local.includeFiles.empty())
         local.includeFiles = cfg.includeFiles;
+    if (!local.includeFiles.empty()) {
+        auto comp = hm::makeCompiler(local.compiler.empty() ? cfg.compiler : local.compiler);
+        if (comp) {
+            for (const auto &inc : local.includeFiles) {
+                std::string flag = comp->includeFlag(inc);
+                if (local.flags.find(flag) == std::string::npos) {
+                    if (!local.flags.empty())
+                        local.flags += " ";
+                    local.flags += flag;
+                }
+            }
+        }
+    }
     if (local.v_Modules.empty())
         local.v_Modules = cfg.v_Modules;
     if (local.v_Precmd.empty())
