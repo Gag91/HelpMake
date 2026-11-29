@@ -22,7 +22,7 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
     std::mutex ioMutex;
     std::size_t startedCount = 0;
 
-    if (cfg.verbose) {
+    if (cfg.verbose || cfg.debug) {
         hp::printlnCl(hp::CYAN, "\nCompiling:");
     }
 
@@ -36,7 +36,7 @@ int Parser::runJobs(std::vector<Job> &jobs, std::size_t n) {
             for (std::size_t i = begin; i < end; ++i) {
                 auto &j = jobs[i];
 
-                if (cfg.verbose) {
+                if (cfg.verbose || cfg.debug) {
                     std::lock_guard<std::mutex> lock(ioMutex);
                     bool isLast = (++startedCount == jobs.size());
                     print_branch(j.file, isLast);
