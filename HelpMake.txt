@@ -235,7 +235,6 @@ Config: test-platform {
     Compiler: gcc
     Version: std=c17
     Output: build/test-platform
-    win: Output: build/test-platform.exe
     InputFiles {
         test/test.c
     }

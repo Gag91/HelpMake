@@ -372,11 +372,6 @@ namespace hm::cli {
                 config.verbose = true;
             } else if (arg == "-r") {
                 config.run = true;
-            } else if (arg == "--watch") {
-                Parser parse(filename, config);
-                parse.parse();
-                parse.execute();
-                parse.watch();
             } else if (arg.length() > 2 && arg[0] == '-' && arg[1] != '-') {
                 bool isGroup = true;
                 for (std::size_t j = 1; j < arg.length(); ++j) {
@@ -587,6 +582,9 @@ namespace hm::cli {
                     rc = parser.executeConfigs(selectedConfigs);
                 else
                     rc = parser.execute();
+
+                if (config.watch)
+                    parser.watch();
             }
 
             if (config.time) {

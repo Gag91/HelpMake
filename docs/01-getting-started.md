@@ -14,7 +14,7 @@ You should see:
 
 ```text
 Help_Make - Build System
-Version: 12.5.0
+Version: 12.5.2
 ...
 ```
 
