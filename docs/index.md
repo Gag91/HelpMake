@@ -57,8 +57,6 @@ features:
 
 HelpMake is a build system for people who think CMake is too much and Make is too little.
 
-![HelpMake demo](docs/HelpMake.gif)
-
 **No config file? No problem.** Drop `hm` into any project directory and run `hm -b`. It detects your compiler, standard version, source files, include paths, link flags, target kind, and output name - then builds. Add a `HelpMake.txt` only when you want to pin a field or override a default.
 
 ```bash
