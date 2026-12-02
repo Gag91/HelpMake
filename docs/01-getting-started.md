@@ -1,6 +1,6 @@
 # Getting started
 
-This guide walks you through building your first project with HelpMake in under five minutes. You can start with **no config file at all** - HelpMake will detect everything.
+This guide will help you understand how to use HelpMake for your projects.
 
 ## 1. Install HelpMake
 
@@ -19,24 +19,21 @@ Version: 12.5.2
 ```
 
 ## 2. Try it with zero config
-
-`cd` into any existing C/C++ project (or create an empty directory with a `main.cpp`) and run:
-
 ```bash
 hm -b
 ```
 
 HelpMake detects:
 
-- **Compiler** - honors `CXX` / `CC` / `CROSS_COMPILE` env vars first, then probes `gcc`, `clang`, `g++`, `clang++`, `cl`, etc. based on your source extensions
-- **Version** - runs `<compiler> -dumpversion` and picks the newest standard it supports
-- **Input files** - walks `src/` (or `.`), excluding `.git/`, `build/`, `node_modules/`, `test/`, etc.
-- **Includes** - finds `include/`, `inc/`, `headers/`, `api/`, `public/`
-- **Link flags** - reads `#include <thread>` → `-pthread`, `<cmath>` → `-lm`, `<SDL2/SDL.h>` → `-lSDL2`, etc. (20 system headers, comments and quoted includes ignored)
+- **Compiler** - honors `CXX` / `CC` / `CROSS_COMPILE` env vars first, then looks for `gcc`, `clang`, `g++`, `clang++`, `cl`, etc... based on your source files extensions.
+- **Version** - runs `<compiler> -dumpversion` and picks the newest standard it supports.
+- **Input files** - walks `src/` (or `.`), excluding directories such as `.git` or `build/`.
+- **Includes** - finds `include/`, `inc/`,... HelpMake opens your source files, looks for `#include "..."` and add the parent path of this include to the include flags.
+- **Link flags** - reads `#include <thread>` → `-pthread`, `<cmath>` → `-lm`, `<SDL2/SDL.h>` → `-lSDL2`, etc...
 - **Kind** - scans for `main(` / `WinMain` / `wmain` / `_tmain`, ignoring comments and string literals, and picks `executable` or `static`
-- **Output** - reads `Cargo.toml`, `go.mod`, `package.json`, `CMakeLists.txt`, `main.*`, or the directory name (skipping `build/`, `out/`, `dist/`, `bin/`, `tmp/`, `temp/`, `src/`)
+- **Output** - reads `Cargo.toml`, `go.mod`, `package.json`, `CMakeLists.txt`, `main.*`, or the directory name (skipping directories such as `build/`, `bin/`, `tmp/`, `temp/`, `src/`, and more...).
 
-Every detected value appears under `Info:` so you know exactly what was inferred. If you don't like what it picked, add a `HelpMake.txt` and pin the field.
+Every detected value appears under `Info:` so you know exactly what was inferred. If you dont like what it picked, add a `HelpMake.txt` and complete the field.
 
 ## 3. Optional: write a minimal `HelpMake.txt`
 
@@ -94,7 +91,7 @@ The first build compiles every source file and links the result. It ends with a 
   └─ Successful in 1.24s  →  build/app.exe
 ```
 
-Without `--verbose`, a successful build does not print this line.
+Without `--verbose` or `--debug`, a successful build does not print this line. Use `--quiet` to disable any comment.
 
 ## 6. Rebuild
 
@@ -105,7 +102,7 @@ Run `hm -b --verbose` again:
   └─ src/main.cpp
 ```
 
-Nothing is recompiled. The link step still runs. If you edit `src/main.cpp`, it is recompiled before linking.
+Nothing is recompiled. If you edit `src/main.cpp`, it is recompiled.
 
 ## 7. Watch mode
 
@@ -114,15 +111,13 @@ hm -b --watch
 hm -b --watch --run
 ```
 
-HelpMake builds once, then checks the root input files, the include directories and the build file for changes about every 300ms. Press Ctrl+C to exit.
-
-Watch mode rebuilds the root configuration. It does not reload settings from `HelpMake.txt`: restart it after editing that file.
+HelpMake builds your project once, then wait until a modification is done in any source files then it rebuilds it.
+Watch mode does not reload the configuration from `HelpMake.txt`, restart it after editing that file.
 
 ## 8. Auto-detection
 
-Every field is **optional**. When you omit one, HelpMake infers it at build time - a project with no `HelpMake.txt` at all still builds. See [Auto-detection](11-auto-detection.md) for the detection order per field.
-
-A user-specified value always wins over auto-detection. To pin a value, just write it.
+Most fields are **optional**. A project with no config file at all still builds. See [Auto-detection](11-auto-detection.md) for the detection order per field.
+A user-specified value always wins over auto-detection. To specify a value, just write it.
 
 The fields with auto-detection are:
 
