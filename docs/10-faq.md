@@ -377,7 +377,7 @@ You have `#include <thread>`, `<mutex>`, `<atomic>`, `<condition_variable>`, `<f
 | `<filesystem>` / `<experimental/filesystem>` | `-lstdc++fs` |
 | `<stacktrace>` | `-lstdc++_libbacktrace` |
 
-Only **angle-bracket** includes trigger the flag — `#include "pthread.h"` (a local file) is ignored, and so is any include inside a comment (`/* #include <pthread.h> */`).
+Only **angle-bracket** includes trigger the flag - `#include "pthread.h"` (a local file) is ignored, and so is any include inside a comment (`/* #include <pthread.h> */`).
 
 On MSVC, POSIX-only flags are skipped; only the `.lib` equivalents (`zlib.lib`, `libcurl.lib`, `SDL2.lib`, etc.) are added. Existing flags are never duplicated.
 
@@ -387,7 +387,7 @@ For the full table including MSVC equivalents, see [Auto-detection](11-auto-dete
 
 ## Why did HelpMake mark my library as executable?
 
-`autoKind` scans every C-family source for an entry-point function — `main`, `WinMain`, `wmain`, or `_tmain`. Comments and string literals are stripped before scanning, so `// int main()`, `/* int main() */`, and `std::string s = "main("` do not trigger the executable classification. If no source has a valid entry point, HelpMake picks `Kind: static` and warns.
+`autoKind` scans every C-family source for an entry-point function - `main`, `WinMain`, `wmain`, or `_tmain`. Comments and string literals are stripped before scanning, so `// int main()`, `/* int main() */`, and `std::string s = "main("` do not trigger the executable classification. If no source has a valid entry point, HelpMake picks `Kind: static` and warns.
 
 If your project has a `main` that the scanner missed (e.g. in a source excluded by `InputFiles { }`), pin the kind explicitly:
 

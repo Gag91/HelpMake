@@ -57,8 +57,6 @@ features:
 
 HelpMake is a build system for people who think CMake is too much and Make is too little.
 
-![HelpMake demo](docs/HelpMake.gif)
-
 **No config file ?** No problem, use `hm -b` and HelpMake auto-detects everything you need, source files, include dirs, compiler, standard, kind, link flags, output name and more... Then it builds and here you are, your project has been build whitout the need of any config file !
 
 ```bash
