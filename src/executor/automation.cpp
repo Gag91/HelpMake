@@ -1,6 +1,7 @@
 #include "hm/parser/parser.hpp"
 #include "hm/process/process.hpp"
 #include "hm/toolchain/compiler.hpp"
+#include "hm/util/strings.hpp"
 
 #include "hp/colors/color.hpp"
 #include "hp/containers/containers.hpp"
@@ -387,9 +388,7 @@ int Parser::autoInputFiles(Config &c, const std::string &tag) {
                     added.push_back(f);
 
             if (!added.empty() && !c.quiet) {
-                std::string msg = std::format("{} Warning: Auto-added companion sources:\n", tag);
-                for (const auto &a : added)
-                    msg += a;
+                std::string msg = format_tree(std::format("{} Warning: Auto-added companion sources:", tag), added, hp::YELLOW, 7, [](const auto &s) { return std::string(s); });
                 c.v_Info[msg] = hp::YELLOW;
             }
         }
@@ -632,9 +631,7 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
         c.flags += comp->includeFlag(dir);
     }
 
-    std::string info = std::format("{} Warning: Include dirs not specified. Auto-detected include dirs:\n", tag);
-    for (const auto &dir : c.includeFiles)
-        info += dir;
+    std::string info = format_tree(std::format("{} Warning: Include dirs not specified. Auto-detected include dirs:", tag), c.includeFiles, hp::YELLOW, 7, [](const auto &s) { return std::string(s); });
 
     c.v_Info[info] = hp::YELLOW;
 
@@ -741,9 +738,7 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
     }
 
     if (!actuallyAdded.empty() && !c.quiet) {
-        std::string msg = std::format("{} Warning: Auto-added link flags:\n", tag);
-        for (const auto &f : actuallyAdded)
-            msg += f;
+        std::string msg = format_tree(std::format("{} Warning: Link flags not specified. Auto-detected link flags:", tag), actuallyAdded, hp::YELLOW, 7, [](const auto &s) { return std::string(s); });
         c.v_Info[msg] = hp::YELLOW;
     }
     return 0;
@@ -1231,9 +1226,7 @@ int Parser::autoModules(Config &c, const std::string &tag) {
     c.v_Modules = hp::remove::duplicates(foundModules);
 
     if (!c.v_Modules.empty() && !c.quiet) {
-        std::string msg = std::format("{} Warning: Modules not specified. Auto-detected Modules:\n", tag);
-        for (const auto &m : c.v_Modules)
-            msg += "  - " + m + "\n";
+        std::string msg = format_tree(std::format("{} Warning: Module files not specified. Auto-detected module files:", tag), c.v_Modules, hp::YELLOW, 7, [](const auto &s) { return std::string(s); });
         c.v_Info[msg] = hp::YELLOW;
     }
     return 0;

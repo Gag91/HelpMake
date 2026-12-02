@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -305,6 +306,35 @@ void print_tree(std::string_view title, const Container &items, Formatter format
 template <typename Container>
 void print_tree(std::string_view title, const Container &items, hp::Color color) {
     print_tree(title, items, color, [](const auto &s) { return std::string(s); });
+}
+
+template <typename Container, typename Formatter>
+    requires std::is_convertible_v<std::invoke_result_t<Formatter, typename Container::value_type>, std::string>
+std::string format_tree(std::string_view title, const Container &items, hp::Color color, std::size_t padding, Formatter formatter) {
+    std::string res;
+    if (items.empty())
+        return res;
+
+    if (!title.empty()) {
+        res += hp::getColorCode(color) + title.data() + hp::getColorCode(hp::RESET) + '\n';
+        res += '\n';
+    }
+
+    std::size_t i = 0, total = items.size();
+    for (const auto &item : items) {
+        bool isLast = (i == total - 1);
+        res += std::string(padding, ' ');
+        res += hp::getColorCode(hp::BRIGHT_BLACK) + (isLast ? "└─ " : "├─ ") + hp::getColorCode(hp::RESET);
+        res += hp::getColorCode(color) + formatter(item) + hp::getColorCode(hp::RESET);
+        res += '\n';
+        ++i;
+    }
+    return res;
+}
+
+template <typename Container>
+std::string format_tree(std::string_view title, const Container &items, hp::Color color) {
+    return format_tree(title, items, color, 0, [](const auto &item) { return std::string(item); });
 }
 
 template <typename... Args>
