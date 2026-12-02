@@ -12,25 +12,27 @@ HelpMake is a build system for people who think CMake is too much and Make is to
 
 ![HelpMake demo](docs/HelpMake.gif)
 
-**No config file? No problem.** Drop `hm` into any project directory and run `hm -b`. It detects your compiler, standard version, source files, include paths, link flags, target kind, and output name - then builds. Add a `HelpMake.txt` only when you want to pin a field or override a default.
+**No config file ?** No problem, use `hm -b` and HelpMake auto-detects everything you need, source files, include dirs, compiler, standard, kind, link flags, output name and more... Then it builds and here you are, your project has been build whitout the need of any config file !
 
 ```bash
 cd your-existing-project
 hm -b                # detects everything, builds
 ```
-
-When you do want control, one file describes the whole build:
+If you need more control, feel free to make a config file named "HelpMake.txt".
+Your are **not** forced to use the specific file name, you can use `hm -b -f=filename.txt` to use a custom config file name.
 
 ```txt
 Compiler: g++
 Version: std=c++20
 Output: build/app.exe
 InputFiles {
-  src/**/*.cpp 
+  src/**/*.cpp # built-in recusrive glob
 }
+
 Includes {
   include 
 }
+
 Flags {
   -Wall
   -O2
@@ -41,20 +43,14 @@ Flags {
 
 ```bash
 hm -b           # build
-hm -b -w -r     # rebuild on save + run after every build
+hm -b --watch   # rebuild on save
 hm -b --dry-run # preview build commands without executing them
-hm -t         # run every config marked Test: true
+hm --test       # run every config marked Test: true
+hm -b --debug   # debug mode
+hm -b --verbose # verbose mode
+hm -b --time    # shows how much time it took to do each step
 ```
-
-## Why not CMake?
-
-CMake is 20 years old and carries a lot of weight. HelpMake isn't trying to replace it for 100,000-file projects with 400 dependencies. It's for the 90% of projects that just need:
-
-- Compile N source files with flags into a binary or library
-- Link against a couple of external libraries (`Dependency:` clones and builds them)
-- Work on every OS without duplicating your build config
-- Iterate fast - save a file, see the result
-
+## Comparaison
 | | HelpMake | CMake | Make |
 |---|---|---|---|
 | Zero-config builds | ✅ `hm -b` just works | ❌ requires `CMakeLists.txt` | ❌ requires `Makefile` |
@@ -68,51 +64,34 @@ CMake is 20 years old and carries a lot of weight. HelpMake isn't trying to repl
 | Dependency fetching | ✅ `Dependency: { }` | FetchContent | manual |
 | File size of config | ~15 lines | ~50 lines | ~30 lines |
 
-The tradeoff: HelpMake doesn't do everything CMake does. It won't generate Visual Studio solutions. It won't auto-detect hundreds of system libraries. It's a build system, not a project generator. If you need those things, use CMake.
+HelpMake is **not** a Cmake replacment, HelpMake was maded to **just works** on any scale-project whit the right config, a config that you can see whitout scrolling.
 
-If you just want `hm -b` to build your thing on Windows, Linux, and macOS from the same file - **or from no file at all** - this is for you.
+If you just want `hm -b` to build your project on any platform from a config file - **or from no file at all** - HelpMake is for you.
 
 ## Install
 
-**Prerequisites:** `git` and a C++20 compiler (`g++ 11+`, `clang++ 11+`, or `MSVC 19.30+`).
+**Requirements:** `git` and a C++20 compiler.
 
-### Linux / macOS / WSL:
+### Linux / macOS:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Gag91/Help_Make/main/install.sh | bash
 ```
 
-### Windows (cmd or PowerShell):
+### Windows:
 ```cmd
 curl -fsSL -o install.bat https://raw.githubusercontent.com/Gag91/Help_Make/main/install.bat && install.bat
 ```
 
-Both scripts clone to `~/.local/share/HelpMake` (`%USERPROFILE%\HelpMake` on Windows), build `hm` with your system compiler, and add it to your user `PATH`. Restart your terminal after they finish.
-
-### Manual build (if you'd rather do it yourself):
+### Manual build:
 ```bash
-git clone https://github.com/Gag91/Help_Make
-cd Help_Make
+git clone https://github.com/Gag91/HelpMake
+cd HelpMake
 g++ -std=c++20 src/cli/*.cpp src/executor/*.cpp src/fs/*.cpp \
 src/generator/*.cpp src/getters/*.cpp src/init/*.cpp \
 src/parser/*.cpp src/process/*.cpp src/toolchain/*.cpp \
-src/main.cpp -o hm -Iinclude
+src/main.cpp src/templates/*.cpp -o hm -Iinclude
 ```
 Then put `hm` on your `PATH` manually.
-
-### Custom install location:
-**Linux / macOS / WSL:**
-```bash
-HELPMAKE_DIR=/opt/HelpMake bash install.sh
-```
-
-**Windows:**
-```cmd
-set HELPMAKE_DIR=D:\Dev\HelpMake
-install.bat
-```
-
-### Uninstall:
-Delete `~/.local/share/HelpMake` (or `%USERPROFILE%\HelpMake`), remove `hm` from `~/.local/bin` (or `%USERPROFILE%\.local\bin`), and remove the corresponding line from your shell profile or user `PATH`.
 
 ## What's new
 - Improved build output UI.
@@ -122,29 +101,27 @@ Delete `~/.local/share/HelpMake` (or `%USERPROFILE%\HelpMake`), remove `hm` from
 - `--target` flag and `Target:` field.
 - Response file support for object compile commands.
 
-[Full changelog →](docs/Change_Logs.md)
+[Full changelogs](docs/Change_Logs.md)
 
 ## Features
 
 ### Zero-config builds
 
-Run `hm -b` in a directory with no `HelpMake.txt` and HelpMake:
+Run `hm -b` in a directory with no config file and HelpMake:
 
-- Probes `gcc`, `clang`, `cl`, `g++`, `clang++`, `zig c++`, `zig cc`, `zig`, `go`, `rustc`, `python3` (based on source extensions) and picks the first one on `PATH`
+- Detecs `gcc`, `clang`, `cl`, `g++`, `clang++`, `zig c++`, `zig cc`, `zig`, `go`, `rustc`, `python3` (based on source extensions) and picks the first one on `PATH`
 - Runs `<compiler> -dumpversion` and selects the newest standard it supports
-- Walks `src/`, `source/`, `code/`, `app/` (or `.` if none exist), skipping `.git/`, `build/`, `node_modules/`, `vendor/`, `test/`, etc.
+- Walks trough `src/`, `source/`, `code/`, `app/` (or `.` if none exist), skipping `.git/`, `build/`, `node_modules/`, `vendor/`, `test/`, etc.
 - Follows `#include "x.hpp"` to find `x.cpp` companions anywhere in the tree
 - Scans for `main(` and picks `Kind: executable` or `Kind: static`
 - Finds `include/`, `inc/`, `headers/`, `api/`, or `public/` directories
 - Reads `#include <...>` for `-pthread`, `-lm`, `-ldl`, `-lz`, `-lcurl`, `-lssl -lcrypto`
-- Infers `Output:` from the twelve manifest formats above
+- Looks for `Output:` by scanning potential config files that may contain a project main. if nothing was found, HelpMake uses the parent path as output name. if HelpMake goes through any problems, it will use  `a.exe/out` as output name. 
 - Reports every detected value under `Info:` so you can see exactly what was inferred
-
-Every field can still be pinned explicitly - user-specified values always win.
 
 ### Language-agnostic
 
-Compiles C, C++, Zig, Go, Assembly, Rust, or anything with a CLI compiler. Built-in toolchains for the common cases; `-C=<command>` for everything else.
+Compiles C, C++, Zig, Go, Assembly or anything with a CLI compiler. Built-in toolchains for the common cases; `-C=<command>` for everything else.
 
 ### Toolchains
 
@@ -157,44 +134,33 @@ Compiles C, C++, Zig, Go, Assembly, Rust, or anything with a CLI compiler. Built
 | Response files | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | - |
 
 ### Build features
-
-- **`Config: name { }`** - multiple targets per file. `hm -b --config debug`, `--config release`, `--config-all`.
-- **`Dependency: name { }`** - fetch, build, and link external libraries. Git/URL/local-path sources, tag/commit pinning, shell build scripts. Cache at `build/HelpMake/dep/`.
-- **Reproducible Git dependencies** - `hm --update-lock` records exact Git revisions in `HelpMake.lock`; use `hm -b --frozen` to require them.
-- **`Set { }` variables** - `[[name]]` expansion everywhere, `--var NAME=VALUE` CLI override for CI.
-- **Platform conditionals** - `win:`, `linux:`, `mac:`, `unix:`, `x64:`, `arm64:`, `!tag:` on any line.
+- **`Config: name { }`** - Configs. `hm -b --config debug`, `--config release`, `--config-all`.
+- **`Dependency: name { }`** - fetch, link flags, use case example: `Depends: sdl`. Cache at `build/HelpMake/dep/`.
+- ** Git dependencies** - `hm --update-lock` saves exact Git hash in `HelpMake.lock`, `hm -b --frozen` to use them.
+- **`Set { }` variables** - `[[name]]` variables, `--var NAME=VALUE` to override an existing variable.
+- **Conditionals** - `win:`, `linux:`, `mac:`, `?foo.txt:`, `clang:`, `gcc:`, `!tag:` on any line.
 - **Precompiled headers** - `PCH:` field. Works on GCC, Clang, MSVC, Zig C++.
-- **C++20 modules** - `Modules { }` block. GCC and Clang support, basic MSVC support.
+- **C++20 modules** - `Modules { }` block. Precompiles modules and link them.
 - **Static and shared libraries** - `Kind: static` or `Kind: shared`.
-- **Incremental builds** - header tracking via `.d` files, flag-change invalidation, per-compiler object isolation.
+- **Incremental builds** - header tracking via `.d` files, flags chnage invalidation through `.buildid`, per-compiler isolation.
 - **Parallel compilation** - `-j N`, defaults to `std::thread::hardware_concurrency()`.
-- **Response files** - automatic for commands over 30K chars. Windows-safe.
-- **`PreBuild { }` / `PostBuild { }` / `Copy { }`** - run scripts before/after the build, stage assets.
-- **`Fetch { }`** - quick clone-and-include for header-only libraries.
-- **Target triples** - `Target:` or `--target=<triple>` for Clang and Zig C/C++.
-
-### Dev loop
-
-- `hm -b -w` - watch mode. Polls every 300ms, rebuilds on change, watches headers and `HelpMake.txt` itself.
-- `hm --test` - runs every config with `Test: true`, aggregates results, exits non-zero on failure.
-- `hm -b -r` - build and run in one command.
-- `--verbose` - per-file timings, full command lines.
-- `--debug` - parser trace, flag resolution, config inheritance.
+- **Response files** - automatic for commands over 8K chars. Windows-safe.
+- **`PreBuild { }` / `PostBuild { }` / `Copy { }`** - explicitly runs commands after/before the build.
+- **`Fetch { }`** - clones a repo and include it.
+- **Target triples** - `Target:` or `--target=<triple>`.
 
 ### IDE and CI
-
-- `hm -b --json` - emits `compile_commands.json` for clangd / IntelliSense / VS Code C++.
-- `hm --gen ninja` - emits `build.ninja` for editors and CI pipelines.
-- `hm --gen cmake` - emits `CMakeLists.txt` for upstream consumers.
+- `hm -b --json` - emits `compile_commands.json`.
+- `hm --gen --json` - emits `compile_commands.json`.
+- `hm --gen ninja` - emits `build.ninja`.
+- `hm --gen cmake` - emits `CMakeLists.txt`.
+- `hm --gen .clangd` - emits `.clangd`.
 - **Exit codes** - 0 on success, 1 on any failure. CI-ready.
 
 ### Quality of life
-
-- Color-coded output - raw and clean logs, per-file timings.
 - Typo detection - `Compilr:` → "Did you mean `Compiler`?"
-- Self-compiled - builds itself with itself.
-- ~50 KB binary - no runtime, no dependencies.
-
+- No boilerpate.
+- 
 ## Quick Start
 
 ### Zero-config (no file)
@@ -307,7 +273,7 @@ Full documentation lives in [`docs/`](docs/).
 
 ### Scalar fields
 
-Every field is **optional** - HelpMake auto-detects it when omitted. See [Auto-detection](docs/11-auto-detection.md).
+Most fields are **optional** - HelpMake auto-detects it when omitted. See [Auto-detection](docs/11-auto-detection.md).
 
 ```txt
 Compiler: g++           # auto-detected from source extensions
@@ -318,27 +284,50 @@ Run: true               # never auto-detected
 PCH: include/pch.hpp    # never auto-detected
 Jobs: 8                 # default: all cores
 Test: true              # mark as a test target (hm --test)
-Depends: raylib, lua    # comma-separated dependency names
+Depends: raylib, lua    # depends multiple dependencies.
 ```
-
-Inline forms work too: `Flags: -Wall -O2`, `Includes: include external/glfw`.
 
 ### Blocks
 
 ```txt
-InputFiles { src/**/*.cpp }
-Includes { include external/glfw/include }
-Flags { -Wall -O2 }
-Modules { math.cppm graphics.ixx }
-Fetch { https://github.com/user/repo.git -> include/repo }
-Copy { assets -> build/assets }
-PreBuild { python3 tools/gen_version.py }
-PostBuild { strip build/app }
+Strip: true
+Ccache: true
+InputFiles {
+    src/**/*.cpp
+}
+
+Includes {
+    include
+    external/glfw/include
+}
+
+Flags {
+    -Wall
+    -O2
+}
+
+Modules {
+    math.cppm
+    graphics.ixx
+}
+
+Fetch {
+    https://github.com/user/repo.git -> include/repo
+}
+
+Copy {
+    assets -> build/assets
+}
+
+PreBuild {
+    python3 tools/gen_version.py
+}
+
 ```
 
-### Platform conditionals
+### Conditionals
 
-Prefix any line with `win:`, `linux:`, `mac:`, `unix:`, `x64:`, `arm64:`, `x86:`, or `!<tag>:`:
+Prefix any line with `win:`, `linux:`, `mac:`, `?program:`, `?file.txt:`, `gcc:`, or `!<tag>:`:
 
 ```txt
 Flags {
@@ -346,7 +335,8 @@ Flags {
     win: /W4 /permissive-
     linux: -Wextra -fPIC
     mac: -Wextra
-    x64: -march=native
+    clang: -Weverything
+    ?file.txt: ?file.cpp: -Wextra # chained conditionals
 }
 ```
 
@@ -389,9 +379,9 @@ The [Docs](https://gag91.github.io/HelpMake/)
 
 Bugs, feature requests, and doc improvements are welcome.
 
-- [Open an issue](https://github.com/Gag91/Help_Make/issues)
-- [Submit a PR](https://github.com/Gag91/Help_Make/pulls)
-- [Discord](https://discord.gg/) - fastest way to reach me
+- [Open an issue](https://github.com/Gag91/HelpMake/issues)
+- [Submit a PR](https://github.com/Gag91/HelpMake/pulls)
+- [Discord](https://discord.gg/tccpp) - fastest way to reach me
 
 If HelpMake saves you time, star the repo - it helps other developers find it.
 
