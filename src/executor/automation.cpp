@@ -649,36 +649,44 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         std::string_view header;
         std::string_view gccFlag;
         std::string_view msvcFlag;
+        std::size_t maxVersion = 0;
     };
 
     static constexpr std::array<LinkEntry, 23> linkTable = {{
-        {"pthread.h", "-pthread", ""},
-        {"thread", "-pthread", ""},
-        {"mutex", "-pthread", ""},
-        {"atomic", "-pthread", ""},
-        {"condition_variable", "-pthread", ""},
-        {"future", "-pthread", ""},
-        {"cmath", "-lm", ""},
-        {"math.h", "-lm", ""},
-        {"dlfcn.h", "-ldl", ""},
-        {"zlib.h", "-lz", "zlib.lib"},
-        {"curl/curl.h", "-lcurl", "libcurl.lib"},
-        {"openssl/ssl.h", "-lssl -lcrypto", "libssl.lib libcrypto.lib"},
-        {"SDL2/SDL.h", "-lSDL2", "SDL2.lib"},
-        {"GLFW/glfw3.h", "-lglfw", "glfw3.lib"},
-        {"GL/gl.h", "-lGL", "opengl32.lib"},
-        {"GL/glew.h", "-lGLEW", "glew32.lib"},
-        {"gtest/gtest.h", "-lgtest -lgtest_main", "gtest.lib"},
-        {"fmt/core.h", "-lfmt", "fmt.lib"},
-        {"sqlite3.h", "-lsqlite3", "sqlite3.lib"},
-        {"expat.h", "-lexpat", "expat.lib"},
-        {"filesystem", "-lstdc++fs", ""},
-        {"stacktrace", "-lstdc++_libbacktrace", ""},
-        {"experimental/filesystem", "-lstdc++fs", ""},
+        {"pthread.h", "-pthread", "", 0},
+        {"thread", "-pthread", "", 0},
+        {"mutex", "-pthread", "", 0},
+        {"atomic", "-pthread", "", 0},
+        {"condition_variable", "-pthread", "", 0},
+        {"future", "-pthread", "", 0},
+        {"cmath", "-lm", "", 0},
+        {"math.h", "-lm", "", 0},
+        {"dlfcn.h", "-ldl", "", 0},
+        {"zlib.h", "-lz", "zlib.lib", 0},
+        {"curl/curl.h", "-lcurl", "libcurl.lib", 0},
+        {"openssl/ssl.h", "-lssl -lcrypto", "libssl.lib libcrypto.lib", 0},
+        {"SDL2/SDL.h", "-lSDL2", "SDL2.lib", 0},
+        {"GLFW/glfw3.h", "-lglfw", "glfw3.lib", 0},
+        {"GL/gl.h", "-lGL", "opengl32.lib", 0},
+        {"GL/glew.h", "-lGLEW", "glew32.lib", 0},
+        {"gtest/gtest.h", "-lgtest -lgtest_main", "gtest.lib", 0},
+        {"fmt/core.h", "-lfmt", "fmt.lib", 0},
+        {"sqlite3.h", "-lsqlite3", "sqlite3.lib", 0},
+        {"expat.h", "-lexpat", "expat.lib", 0},
+        {"filesystem", "-lstdc++fs", "", 9},
+        {"stacktrace", "-lstdc++_libbacktrace", "", 14},
+        {"experimental/filesystem", "-lstdc++fs", "", 9},
     }};
 
     if (c.v_inputFiles.empty())
         return 0;
+
+    std::size_t compilerMajor = 0;
+    if (!useMsvc) {
+        std::string raw = trim(hp::command(std::format("{} -dumpversion", comp->binary())));
+        if (!raw.empty())
+            std::sscanf(raw.c_str(), "%zu", &compilerMajor);
+    }
 
     std::vector<std::string> newFlags;
     for (const auto &f : expandInputs(c)) {
@@ -716,6 +724,8 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
                     continue;
                 std::string_view flag = useMsvc ? e.msvcFlag : e.gccFlag;
                 if (flag.empty())
+                    break;
+                if (e.maxVersion > 0 && (compilerMajor == 0 || compilerMajor >= e.maxVersion))
                     break;
                 newFlags.push_back(std::string(flag));
                 break;
