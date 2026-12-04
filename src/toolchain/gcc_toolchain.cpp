@@ -83,6 +83,8 @@ namespace hm {
         }
 
         std::vector<std::string> scanDepsArgs(const std::string &std, const std::string &src, const std::string &jsonOutPath) const override {
+            if (is_clang)
+                return {};
             return {std, "-fmodules-ts", "-fdeps-format=p1689r5",
                     "-fdeps-file=" + jsonOutPath, "-fdeps-target=" + src + ".o", "-c", src};
         }

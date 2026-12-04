@@ -1200,7 +1200,7 @@ int Parser::autoModules(Config &c, const std::string &tag) {
             if (std::regex_search(line, match, importRegex)) {
                 std::string modName = match[1].str();
 
-                if (modName.starts_with("<") || modName == "std")
+                if (modName.starts_with("<"))
                     continue;
 
                 importedModules.push_back(modName);
@@ -1210,6 +1210,88 @@ int Parser::autoModules(Config &c, const std::string &tag) {
 
     if (importedModules.empty())
         return 0;
+
+    bool needsStdModule = false;
+    for (const auto &mod : importedModules) {
+        if (mod == "std" || mod == "std.compat") {
+            needsStdModule = true;
+            break;
+        }
+    }
+
+    std::string stdCcPath;
+    if (needsStdModule) {
+        std::vector<std::string> candidates;
+
+        std::string includePath;
+        if (hm::Process::exists("g++"))
+            includePath = trim(hp::command(std::format("g++ -print-file-name=include")));
+        else if (hm::Process::exists("clang++"))
+            includePath = trim(hp::command(std::format("clang++ -print-file-name=include")));
+
+        if (!includePath.empty() && includePath != "include" && std::filesystem::is_directory(includePath)) {
+            auto versions = std::filesystem::directory_iterator(includePath);
+            std::vector<std::filesystem::path> cxxDirs;
+            std::error_code ec;
+            for (const auto &entry : versions) {
+                if (ec)
+                    break;
+                if (!entry.is_directory())
+                    continue;
+                std::string name = entry.path().filename().string();
+                if (name.starts_with("c++") || name.starts_with("cxx") || name.starts_with("gcc") || name.starts_with("clang"))
+                    cxxDirs.push_back(entry.path());
+            }
+
+            std::sort(cxxDirs.rbegin(), cxxDirs.rend());
+            for (const auto &dir : cxxDirs) {
+                auto candidate = dir / "bits" / "std.cc";
+                if (std::filesystem::exists(candidate)) {
+                    candidates.push_back(candidate.generic_string());
+                    break;
+                }
+            }
+        }
+
+        if (candidates.empty()) {
+            std::vector<std::filesystem::path> includeRoots = {
+                "/usr/include/c++",
+                "/usr/local/include/c++",
+                "/opt/homebrew/opt/gcc/include/c++",
+                "/usr/local/opt/gcc/include/c++",
+                "/opt/local/include/gcc/c++",
+                "C:/msys64/ucrt64/include/c++",
+                "C:/msys64/mingw64/include/c++",
+                "C:/msys64/clang64/include/c++",
+                "C:/msys64/clangarm64/include/c++",
+                "C:/msys64/mingw32/include/c++",
+                "C:/msys64/usr/include/c++",
+                "C:/mingw64/include/c++",
+                "C:/mingw/include/c++",
+            };
+
+            for (const auto &root : includeRoots) {
+                std::error_code ec;
+                std::filesystem::directory_iterator end;
+                for (std::filesystem::directory_iterator it(root, ec); !ec && it != end; it.increment(ec)) {
+                    if (!it->is_directory(ec) || ec)
+                        continue;
+
+                    auto candidate = it->path() / "bits" / "std.cc";
+                    if (std::filesystem::exists(candidate, ec) && !ec) {
+                        candidates.push_back(candidate.generic_string());
+                        break;
+                    }
+                }
+                if (!candidates.empty())
+                    break;
+            }
+        }
+
+        if (!candidates.empty()) {
+            stdCcPath = candidates.front();
+        }
+    }
 
     static constexpr std::array<std::string_view, 6> modExts = {".cppm", ".ixx", ".mpp", ".cxxm", ".c++m", ".ccm"};
 
@@ -1232,6 +1314,9 @@ int Parser::autoModules(Config &c, const std::string &tag) {
             foundModules.push_back(file);
         }
     }
+
+    if (!stdCcPath.empty())
+        foundModules.push_back(stdCcPath);
 
     c.v_Modules = hp::remove::duplicates(foundModules);
 
