@@ -393,6 +393,14 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             cfg.v_Info[std::format("{} Warning: Sanitizers enabled: '{}' ", tag, c.sanitize)] = hp::CYAN;
     }
 
+    if (c.msConformance) {
+        for (const auto &f : comp->conformanceArgs()) {
+            if (!CommandFlags.empty())
+                CommandFlags += " ";
+            CommandFlags += f;
+        }
+    }
+
     if (!c.target.empty()) {
         auto targetFlags = comp->targetArgs(c.target);
         if (targetFlags.empty()) {
@@ -1390,6 +1398,7 @@ Config Parser::inheritConfig(const Config &child) {
     if (local.v_Tasks.empty())
         local.v_Tasks = cfg.v_Tasks;
 
+    local.msConformance = local.msConformance && cfg.msConformance;
     local.verbose = local.verbose || cfg.verbose;
     local.debug = local.debug || cfg.debug;
     local.dryRun = local.dryRun || cfg.dryRun;

@@ -88,6 +88,7 @@ struct Config {
     bool updateLock = false;
     bool strip = false;
     bool ccache = false;
+    bool msConformance = true;
 
     int jobs = 0;
 };

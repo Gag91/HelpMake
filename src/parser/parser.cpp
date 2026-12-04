@@ -437,7 +437,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
     if (!isRoot && cfg.debug)
         hp::printlnCl(std::format("\nFound Config {}:", section.configName), hp::CYAN);
 
-    static constexpr std::array<std::string_view, 38> knownKeys = {
+    static constexpr std::array<std::string_view, 39> knownKeys = {
         "Compiler:",
         "Version:",
         "Output:",
@@ -458,6 +458,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         "Linker:",
         "Ccache:",
         "Target:",
+        "MsConformance:",
         "Copy {",
         "InputFiles {",
         "Includes {",
@@ -507,6 +508,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
     static const std::map<std::string, bool Config::*> boolFields = {
         {"Ccache:", &Config::ccache},
         {"Strip:", &Config::strip},
+        {"MsConformance:", &Config::msConformance},
     };
 
     for (const auto &e_line : section.lines) {

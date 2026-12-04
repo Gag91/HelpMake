@@ -51,6 +51,9 @@ namespace hm {
         virtual std::vector<std::string> targetArgs(const std::string & /*target*/) const {
             return {};
         }
+        virtual std::vector<std::string> conformanceArgs() const {
+            return {};
+        }
 
         virtual bool pchNeedsSourceFile() const {
             return false;

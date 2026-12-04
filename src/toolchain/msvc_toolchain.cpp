@@ -81,6 +81,10 @@ namespace hm {
             return {};
         }
 
+        std::vector<std::string> conformanceArgs() const override {
+            return {"/Zc:__cplusplus", "/Zc:__STDC__", "/permissive-"};
+        }
+
         bool pchNeedsSourceFile() const override {
             return true;
         }
