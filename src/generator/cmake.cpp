@@ -8,6 +8,7 @@
 #include "hp/colors/color.hpp"
 #include "hp/other/other.hpp"
 
+#include <cctype>
 #include <cstddef>
 #include <filesystem>
 #include <sstream>
@@ -43,17 +44,31 @@ namespace hm::gen {
             return "";
         }
 
-        static void splitFlags(const std::string &flags, std::vector<std::string> &compile, std::vector<std::string> &link, std::vector<std::string> &archives) {
+        struct SplitResult {
+            std::vector<std::string> compileFlags;
+            std::vector<std::string> linkDirs;
+            std::vector<std::string> linkLibs;
+            std::vector<std::string> archives;
+        };
+
+        static SplitResult splitFlags(const std::string &flags) {
+            SplitResult r;
             std::istringstream iss(flags);
             std::string tok;
             while (iss >> tok) {
-                if (tok.rfind("-l", 0) == 0)
-                    link.push_back(tok);
-                else if (tok.ends_with(".a") || tok.ends_with(".lib") || tok.ends_with(".so"))
-                    archives.push_back(tok);
+                if (tok.starts_with("-std=") || tok.starts_with("/std:") ||
+                    tok.starts_with("-I") || tok.starts_with("/I"))
+                    continue;
+                if (tok.starts_with("-L") || tok.starts_with("/LIBPATH:"))
+                    r.linkDirs.push_back(tok);
+                else if (tok.starts_with("-l"))
+                    r.linkLibs.push_back(tok);
+                else if (tok.ends_with(".a") || tok.ends_with(".lib") || tok.ends_with(".so") || tok.ends_with(".dylib"))
+                    r.archives.push_back(tok);
                 else
-                    compile.push_back(tok);
+                    r.compileFlags.push_back(tok);
             }
+            return r;
         }
 
       public:
@@ -64,7 +79,7 @@ namespace hm::gen {
             return "CMakeLists.txt";
         }
         std::string_view description() const override {
-            return "CMake build system: generates CMakeLists.txt";
+            return "CMake build system: generates CMakeLists.txt in build/cmake/";
         }
 
         bool generate(Config &cfg, const std::filesystem::path &projectRoot) override {
@@ -125,8 +140,7 @@ namespace hm::gen {
             if (!cfg.flags.empty())
                 combined += (combined.empty() ? "" : " ") + cfg.flags;
 
-            std::vector<std::string> compileFlags, linkFlags, archives;
-            splitFlags(combined, compileFlags, linkFlags, archives);
+            SplitResult split = splitFlags(combined);
 
             std::string std = extractStandard(cfg.version);
             bool isStatic = to_lower(cfg.kind) == "static";
@@ -150,11 +164,12 @@ namespace hm::gen {
                 n << "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n";
             }
 
+            std::vector<std::pair<std::string, std::string>> fetchIncludes;
+
             if (!cfg.v_Github.empty()) {
                 n << "include(FetchContent)\n\n";
 
                 std::vector<std::string> fetchNames;
-                std::vector<std::pair<std::string, std::string>> includeDirs;
 
                 for (const auto &g : cfg.v_Github) {
                     std::string_view gv = g;
@@ -206,23 +221,12 @@ namespace hm::gen {
                     n << ")\n\n";
 
                     fetchNames.push_back(name);
-                    includeDirs.emplace_back(name, suffix);
+                    fetchIncludes.emplace_back(name, suffix);
                 }
 
                 for (const auto &nm : fetchNames)
                     n << "FetchContent_MakeAvailable(" << nm << ")\n";
                 if (!fetchNames.empty())
-                    n << "\n";
-
-                for (const auto &[name, suffix] : includeDirs) {
-                    if (suffix.empty())
-                        n << "target_include_directories(" << targetName
-                          << " PRIVATE ${" << name << "_SOURCE_DIR})\n";
-                    else
-                        n << "target_include_directories(" << targetName
-                          << " PRIVATE ${" << name << "_SOURCE_DIR}/" << suffix << ")\n";
-                }
-                if (!includeDirs.empty())
                     n << "\n";
             }
 
@@ -254,6 +258,17 @@ namespace hm::gen {
                 }
             }
 
+            for (const auto &[name, suffix] : fetchIncludes) {
+                if (suffix.empty())
+                    n << "target_include_directories(" << targetName
+                      << " PRIVATE ${" << name << "_SOURCE_DIR})\n";
+                else
+                    n << "target_include_directories(" << targetName
+                      << " PRIVATE ${" << name << "_SOURCE_DIR}/" << suffix << ")\n";
+            }
+            if (!fetchIncludes.empty())
+                n << "\n";
+
             if (!cfg.includeFiles.empty()) {
                 n << "target_include_directories(" << targetName << " PRIVATE\n";
                 for (const auto &inc : cfg.includeFiles)
@@ -261,23 +276,38 @@ namespace hm::gen {
                 n << ")\n\n";
             }
 
-            if (!compileFlags.empty()) {
+            if (!split.compileFlags.empty()) {
                 n << "target_compile_options(" << targetName << " PRIVATE\n";
-                for (const auto &f : compileFlags)
+                for (const auto &f : split.compileFlags)
                     n << "    " << f << "\n";
                 n << ")\n\n";
             }
 
-            if (!linkFlags.empty()) {
-                n << "target_link_libraries(" << targetName << " PRIVATE\n";
-                for (const auto &f : linkFlags)
-                    n << "    " << f.substr(2) << "\n";
+            if (!split.linkDirs.empty()) {
+                n << "target_link_directories(" << targetName << " PRIVATE\n";
+                for (const auto &d : split.linkDirs) {
+                    if (d.starts_with("-L"))
+                        n << "    \"" << escapeValue(d.substr(2)) << "\"\n";
+                    else if (d.starts_with("/LIBPATH:"))
+                        n << "    \"" << escapeValue(d.substr(9)) << "\"\n";
+                }
                 n << ")\n\n";
             }
 
-            if (!archives.empty()) {
+            if (!split.linkLibs.empty()) {
+                n << "target_link_libraries(" << targetName << " PRIVATE\n";
+                for (const auto &f : split.linkLibs) {
+                    if (f.starts_with("-l"))
+                        n << "    " << f.substr(2) << "\n";
+                    else
+                        n << "    " << f << "\n";
+                }
+                n << ")\n\n";
+            }
+
+            if (!split.archives.empty()) {
                 n << "target_link_options(" << targetName << " PRIVATE\n";
-                for (const auto &a : archives)
+                for (const auto &a : split.archives)
                     n << "    \"" << escapeValue(a) << "\"\n";
                 n << ")\n\n";
             }
@@ -290,7 +320,7 @@ namespace hm::gen {
 
             std::string outDir = outPath.parent_path().string();
             if (!outDir.empty()) {
-                std::filesystem::path outAbs = std::filesystem::absolute(outDir);
+                std::filesystem::path outAbs = std::filesystem::absolute(projectRoot / outDir);
                 n << "set_target_properties(" << targetName << " PROPERTIES\n";
                 n << "    RUNTIME_OUTPUT_DIRECTORY \"" << escapeValue(outAbs.generic_string()) << "\"\n";
                 n << "    ARCHIVE_OUTPUT_DIRECTORY \"" << escapeValue(outAbs.generic_string()) << "\"\n";

@@ -20,8 +20,6 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(Help_Library)
 
-target_include_directories(hm PRIVATE ${Help_Library_SOURCE_DIR})
-
 add_executable(hm
     src/cli/build.cpp
     src/cli/clean.cpp
@@ -72,14 +70,13 @@ add_executable(hm
     src/toolchain/zigcpp_toolchain.cpp
 )
 
+target_include_directories(hm PRIVATE ${Help_Library_SOURCE_DIR})
+
 target_include_directories(hm PRIVATE
     include
 )
 
 target_compile_options(hm PRIVATE
-    -std=c++20
-    -Ibuild/HelpMake/dep/Help_Library
-    -Iinclude
     -Wall
     -Werror
     -Wextra

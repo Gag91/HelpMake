@@ -517,8 +517,6 @@ namespace hm::cli {
                 }
 
                 hp::printlnCl("Build file not found: " + filename.string(), hp::YELLOW);
-                if (config.verbose)
-                    hp::printlnCl("Building from command-line arguments only\n", hp::CYAN);
 
                 Parser Rawparser(filename, config);
                 if (config.v_inputFiles.empty()) {
