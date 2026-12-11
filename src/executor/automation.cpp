@@ -7,6 +7,7 @@
 #include "hp/containers/containers.hpp"
 #include "hp/other/other.hpp"
 #include <filesystem>
+#include <string_view>
 
 static std::string envCompilerFor(const std::string &ext) {
     bool isCpp = ext == ".cpp" || ext == ".cxx" || ext == ".cc";
@@ -234,39 +235,116 @@ int Parser::autoInputFiles(Config &c, const std::string &tag) {
         "app",
     };
 
-    static constexpr std::array<std::string_view, 32> excludedDirs = {
+    static constexpr std::array<std::string_view, 109> excludedDirs = {
+        ".circleci",
         ".git",
+        ".github",
+        ".gitlab",
         ".hg",
         ".svn",
-        ".vs",
-        ".cache",
+        ".fleet",
         ".idea",
-        ".gitlab",
-        ".github",
+        ".settings",
+        ".vs",
+        ".vscode",
+        ".zed",
+        ".build",
+        ".cache",
+        ".cmake",
+        ".conan",
+        ".gradle",
+        ".mvn",
+        ".nuget",
+        ".scons",
+        ".vcpkg",
+        "CMakeFiles",
+        "_CPack_Packages",
+        "_deps",
+        "bazel-bin",
+        "bazel-out",
+        "bazel-testlogs",
+        "bazel-workspace",
+        "buck-out",
         "build",
-        "bin",
-        "obj",
-        "out",
-        "dist",
-        "target",
+        "cmake-build-debug",
+        "cmake-build-release",
+        "cmake-build-relwithdebinfo",
+        "cmake-build-minsizerel",
+        "conan",
+        "meson-info",
+        "meson-logs",
+        "meson-private",
         "node_modules",
-        "vendor",
-        "third_party",
-        "external",
-        "deps",
-        "dep",
+        "packages",
+        "vcpkg",
+        "vcpkg_installed",
+        "xmake",
+        "Debug",
+        "MinSizeRel",
+        "RelWithDebInfo",
+        "Release",
+        "artifacts",
+        "bin",
+        "dist",
         "lib",
         "libs",
+        "obj",
+        "out",
+        "output",
+        "target",
+        "x64",
+        "x86",
+        "3rdparty",
+        "dep",
+        "deps",
+        "external",
+        "extern",
+        "submodules",
+        "third-party",
+        "third_party",
+        "thirdparty",
+        "vendor",
+        "inc",
         "include",
         "includes",
+        "assets",
+        "bench",
+        "benchmark",
+        "benchmarks",
+        "config",
+        "configs",
+        "data",
+        "demo",
+        "demos",
+        "doc",
+        "docs",
+        "documentation",
+        "example",
+        "examples",
+        "fuzz",
+        "fuzzing",
+        "man",
+        "misc",
+        "playground",
+        "res",
+        "resources",
+        "sample",
+        "samples",
+        "scratch",
+        "script",
+        "scripts",
+        "spec",
+        "specs",
+        "temp",
         "test",
         "tests",
-        "examples",
-        "demos",
-        "playground",
-        "scratch",
         "tmp",
-        "temp",
+        "tools",
+        "utils",
+        ".venv",
+        "__pycache__",
+        "env",
+        "venv",
     };
 
     auto isSource = [&](const std::filesystem::path &p) {
@@ -418,39 +496,116 @@ int Parser::collectFiles(Config &c, const std::string &folderPath) {
         ".rb", ".php", ".pl", ".swift", ".kt", ".kts", ".hs", ".lua", ".r", ".jl", ".dart", ".scala",
         ".clj", ".erl", ".ex", ".exs", ".fs", ".fsi", ".fsx", ".ml", ".mli", ".vbs", ".bat", ".cmd", ".ps1"};
 
-    static constexpr std::array<std::string_view, 32> excludedDirs = {
+    static constexpr std::array<std::string_view, 109> excludedDirs = {
+        ".circleci",
         ".git",
+        ".github",
+        ".gitlab",
         ".hg",
         ".svn",
-        ".vs",
-        ".cache",
+        ".fleet",
         ".idea",
-        ".gitlab",
-        ".github",
+        ".settings",
+        ".vs",
+        ".vscode",
+        ".zed",
+        ".build",
+        ".cache",
+        ".cmake",
+        ".conan",
+        ".gradle",
+        ".mvn",
+        ".nuget",
+        ".scons",
+        ".vcpkg",
+        "CMakeFiles",
+        "_CPack_Packages",
+        "_deps",
+        "bazel-bin",
+        "bazel-out",
+        "bazel-testlogs",
+        "bazel-workspace",
+        "buck-out",
         "build",
-        "bin",
-        "obj",
-        "out",
-        "dist",
-        "target",
+        "cmake-build-debug",
+        "cmake-build-release",
+        "cmake-build-relwithdebinfo",
+        "cmake-build-minsizerel",
+        "conan",
+        "meson-info",
+        "meson-logs",
+        "meson-private",
         "node_modules",
-        "vendor",
-        "third_party",
-        "external",
-        "deps",
-        "dep",
+        "packages",
+        "vcpkg",
+        "vcpkg_installed",
+        "xmake",
+        "Debug",
+        "MinSizeRel",
+        "RelWithDebInfo",
+        "Release",
+        "artifacts",
+        "bin",
+        "dist",
         "lib",
         "libs",
+        "obj",
+        "out",
+        "output",
+        "target",
+        "x64",
+        "x86",
+        "3rdparty",
+        "dep",
+        "deps",
+        "external",
+        "extern",
+        "submodules",
+        "third-party",
+        "third_party",
+        "thirdparty",
+        "vendor",
+        "inc",
         "include",
         "includes",
+        "assets",
+        "bench",
+        "benchmark",
+        "benchmarks",
+        "config",
+        "configs",
+        "data",
+        "demo",
+        "demos",
+        "doc",
+        "docs",
+        "documentation",
+        "example",
+        "examples",
+        "fuzz",
+        "fuzzing",
+        "man",
+        "misc",
+        "playground",
+        "res",
+        "resources",
+        "sample",
+        "samples",
+        "scratch",
+        "script",
+        "scripts",
+        "spec",
+        "specs",
+        "temp",
         "test",
         "tests",
-        "examples",
-        "demos",
-        "playground",
-        "scratch",
         "tmp",
-        "temp",
+        "tools",
+        "utils",
+        ".venv",
+        "__pycache__",
+        "env",
+        "venv",
     };
 
     auto isExcludedDir = [&](const std::filesystem::path &p) {
@@ -521,24 +676,28 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
     if (!c.includeFiles.empty())
         return 0;
 
-    static constexpr std::array<std::string_view, 6> potentialIncludeDirs = {
+    static constexpr std::array<std::string_view, 8> potentialIncludeDirs = {
         "include",
         "includes",
         "inc",
         "headers",
         "api",
         "public",
+        "interface",
+        "export",
     };
 
-    static constexpr std::array<std::string_view, 22> excludedDirs = {
+    static constexpr std::array<std::string_view, 19> excludedDirs = {
         ".git",
         ".hg",
         ".svn",
-        ".vs",
-        ".cache",
-        ".idea",
         ".gitlab",
         ".github",
+        ".vs",
+        ".vscode",
+        ".cache",
+        ".idea",
+        "CMakeFiles",
         "build",
         "bin",
         "obj",
@@ -546,14 +705,8 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
         "dist",
         "target",
         "node_modules",
-        "vendor",
-        "third_party",
-        "external",
-        "deps",
-        "dep",
         "test",
         "tests",
-
     };
 
     static constexpr std::array<std::string_view, 9> headerExts = {
@@ -593,9 +746,11 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
     };
 
     std::vector<std::string> headerDirs;
+    std::vector<std::filesystem::path> allHeaders;
 
     std::error_code ec;
-    for (auto it = std::filesystem::recursive_directory_iterator(".", std::filesystem::directory_options::skip_permission_denied, ec); it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+    for (auto it = std::filesystem::recursive_directory_iterator(".", std::filesystem::directory_options::skip_permission_denied, ec);
+         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
         if (ec)
             break;
 
@@ -612,8 +767,59 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
             continue;
         }
 
-        if (it->is_regular_file() && hasHeaderExt(path))
-            headerDirs.push_back(path.parent_path().lexically_relative(".").generic_string());
+        if (it->is_regular_file() && hasHeaderExt(path)) {
+            auto rel = path.lexically_relative(".");
+            allHeaders.push_back(rel);
+            headerDirs.push_back(rel.parent_path().generic_string());
+        }
+    }
+
+    for (const auto &file : expandInputs(c)) {
+        std::ifstream in(file, std::ios::binary);
+        if (!in)
+            continue;
+
+        std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string stripped = stripSource(raw);
+        std::filesystem::path sourceDir = std::filesystem::path(file).parent_path();
+
+        std::size_t pos = 0;
+        while ((pos = stripped.find("#include", pos)) != std::string::npos) {
+            std::size_t after = pos + 8;
+            if (after < stripped.size() && stripped[after] != ' ' && stripped[after] != '\t' && stripped[after] != '"' && stripped[after] != '<') {
+                std::size_t nl = stripped.find('\n', pos);
+                pos = (nl == std::string::npos) ? stripped.size() : nl + 1;
+                continue;
+            }
+
+            while (after < stripped.size() && std::isspace(static_cast<unsigned char>(stripped[after])))
+                ++after;
+
+            if (after >= stripped.size() || (stripped[after] != '"' && stripped[after] != '<')) {
+                std::size_t nl = stripped.find('\n', pos);
+                pos = (nl == std::string::npos) ? stripped.size() : nl + 1;
+                continue;
+            }
+
+            char closeChar = (stripped[after] == '"') ? '"' : '>';
+            std::size_t close = stripped.find(closeChar, after + 1);
+            if (close == std::string::npos)
+                break;
+
+            std::string value = stripped.substr(after + 1, close - after - 1);
+            for (const auto &hdr : allHeaders) {
+                std::string hdrStr = hdr.generic_string();
+                if (hdrStr == value) {
+                    c.includeFiles.push_back(".");
+                    break;
+                }
+                if (hdrStr.size() > value.size() + 1 && hdrStr.ends_with("/" + value)) {
+                    c.includeFiles.push_back(hdrStr.substr(0, hdrStr.size() - value.size() - 1));
+                    break;
+                }
+            }
+            pos = close + 1;
+        }
     }
 
     if (c.includeFiles.empty())
@@ -652,30 +858,129 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         std::size_t maxVersion = 0;
     };
 
-    static constexpr std::array<LinkEntry, 23> linkTable = {{
+    static constexpr std::array<LinkEntry, 122> linkTable = {{
         {"pthread.h", "-pthread", "", 0},
         {"thread", "-pthread", "", 0},
         {"mutex", "-pthread", "", 0},
+        {"shared_mutex", "-pthread", "", 0},
         {"atomic", "-pthread", "", 0},
         {"condition_variable", "-pthread", "", 0},
         {"future", "-pthread", "", 0},
+        {"semaphore", "-pthread", "", 0},
+        {"latch", "-pthread", "", 0},
+        {"barrier", "-pthread", "", 0},
         {"cmath", "-lm", "", 0},
         {"math.h", "-lm", "", 0},
+        {"complex.h", "-lm", "", 0},
+        {"fenv.h", "-lm", "", 0},
         {"dlfcn.h", "-ldl", "", 0},
+        {"mqueue.h", "-lrt", "", 0},
+        {"aio.h", "-lrt", "", 0},
+        {"filesystem", "-lstdc++fs", "", 9},
+        {"experimental/filesystem", "-lstdc++fs", "", 9},
+        {"stacktrace", "-lstdc++_libbacktrace", "", 14},
+        {"omp.h", "-fopenmp", "/openmp", 0},
+        {"winsock2.h", "-lws2_32", "ws2_32.lib", 0},
+        {"ws2tcpip.h", "-lws2_32", "ws2_32.lib", 0},
+        {"windows.h", "-lkernel32 -luser32 -lgdi32", "kernel32.lib user32.lib gdi32.lib", 0},
+        {"shellapi.h", "-lshell32", "shell32.lib", 0},
+        {"shlobj.h", "-lshell32 -lole32", "shell32.lib ole32.lib", 0},
+        {"commdlg.h", "-lcomdlg32", "comdlg32.lib", 0},
+        {"winhttp.h", "-lwinhttp", "winhttp.lib", 0},
+        {"wininet.h", "-lwininet", "wininet.lib", 0},
+        {"bcrypt.h", "-lbcrypt", "bcrypt.lib", 0},
+        {"wincrypt.h", "-lcrypt32", "crypt32.lib", 0},
+        {"dbghelp.h", "-ldbghelp", "dbghelp.lib", 0},
+        {"psapi.h", "-lpsapi", "psapi.lib", 0},
+        {"d3d11.h", "-ld3d11 -ldxgi", "d3d11.lib dxgi.lib", 0},
+        {"d3d12.h", "-ld3d12 -ldxgi", "d3d12.lib dxgi.lib", 0},
+        {"xinput.h", "-lxinput", "xinput.lib", 0},
+        {"boost/filesystem.hpp", "-lboost_filesystem", "", 0},
+        {"boost/system/error_code.hpp", "-lboost_system", "", 0},
+        {"boost/thread.hpp", "-lboost_thread -pthread", "", 0},
+        {"boost/regex.hpp", "-lboost_regex", "", 0},
+        {"boost/program_options.hpp", "-lboost_program_options", "", 0},
+        {"boost/serialization/serialization.hpp", "-lboost_serialization", "", 0},
+        {"boost/iostreams/filtering_stream.hpp", "-lboost_iostreams", "", 0},
+        {"boost/chrono.hpp", "-lboost_chrono", "", 0},
+        {"boost/date_time.hpp", "-lboost_date_time", "", 0},
+        {"boost/log/trivial.hpp", "-lboost_log -lboost_log_setup -pthread", "", 0},
+        {"boost/locale.hpp", "-lboost_locale", "", 0},
+        {"boost/python.hpp", "-lboost_python3", "", 0},
+        {"boost/coroutine2/all.hpp", "-lboost_context", "", 0},
+        {"boost/context/fiber.hpp", "-lboost_context", "", 0},
+        {"boost/unit_test.hpp", "-lboost_unit_test_framework", "", 0},
+        {"boost/test/unit_test.hpp", "-lboost_unit_test_framework", "", 0},
+        {"llvm-c/Core.h", "-lLLVM", "LLVM-C.lib", 0},
+        {"llvm/IR/LLVMContext.h", "-lLLVM", "LLVMCore.lib LLVMSupport.lib", 0},
+        {"llvm/IR/Module.h", "-lLLVM", "LLVMCore.lib LLVMSupport.lib", 0},
+        {"llvm/Support/TargetSelect.h", "-lLLVM", "LLVMSupport.lib", 0},
+        {"clang-c/Index.h", "-lclang", "libclang.lib", 0},
+        {"clang/Tooling/Tooling.h", "-lclang-cpp -lLLVM", "clangTooling.lib", 0},
         {"zlib.h", "-lz", "zlib.lib", 0},
+        {"bzlib.h", "-lbz2", "libbz2.lib", 0},
+        {"lzma.h", "-llzma", "liblzma.lib", 0},
+        {"zstd.h", "-lzstd", "zstd.lib", 0},
+        {"lz4.h", "-llz4", "lz4.lib", 0},
+        {"snappy.h", "-lsnappy", "snappy.lib", 0},
+        {"archive.h", "-larchive", "archive.lib", 0},
+        {"zip.h", "-lzip", "zip.lib", 0},
         {"curl/curl.h", "-lcurl", "libcurl.lib", 0},
         {"openssl/ssl.h", "-lssl -lcrypto", "libssl.lib libcrypto.lib", 0},
+        {"openssl/evp.h", "-lcrypto", "libcrypto.lib", 0},
+        {"openssl/sha.h", "-lcrypto", "libcrypto.lib", 0},
+        {"sodium.h", "-lsodium", "libsodium.lib", 0},
+        {"mbedtls/ssl.h", "-lmbedtls -lmbedx509 -lmbedcrypto", "mbedtls.lib mbedx509.lib mbedcrypto.lib", 0},
+        {"zmq.h", "-lzmq", "libzmq.lib", 0},
+        {"zmq.hpp", "-lzmq", "libzmq.lib", 0},
+        {"pcap.h", "-lpcap", "wpcap.lib Packet.lib", 0},
+        {"uv.h", "-luv", "uv.lib", 0},
+        {"event2/event.h", "-levent", "event.lib", 0},
+        {"grpc++/grpc++.h", "-lgrpc++ -lgrpc -lprotobuf", "grpc++.lib grpc.lib libprotobuf.lib", 0},
+        {"grpcpp/grpcpp.h", "-lgrpc++ -lgrpc -lprotobuf", "grpc++.lib grpc.lib libprotobuf.lib", 0},
         {"SDL2/SDL.h", "-lSDL2", "SDL2.lib", 0},
+        {"SDL2/SDL_image.h", "-lSDL2_image -lSDL2", "SDL2_image.lib SDL2.lib", 0},
+        {"SDL2/SDL_mixer.h", "-lSDL2_mixer -lSDL2", "SDL2_mixer.lib SDL2.lib", 0},
+        {"SDL2/SDL_ttf.h", "-lSDL2_ttf -lSDL2", "SDL2_ttf.lib SDL2.lib", 0},
+        {"SDL3/SDL.h", "-lSDL3", "SDL3.lib", 0},
         {"GLFW/glfw3.h", "-lglfw", "glfw3.lib", 0},
         {"GL/gl.h", "-lGL", "opengl32.lib", 0},
         {"GL/glew.h", "-lGLEW", "glew32.lib", 0},
-        {"gtest/gtest.h", "-lgtest -lgtest_main", "gtest.lib", 0},
-        {"fmt/core.h", "-lfmt", "fmt.lib", 0},
+        {"GL/glut.h", "-lglut -lGLU -lGL", "freeglut.lib opengl32.lib", 0},
+        {"vulkan/vulkan.h", "-lvulkan", "vulkan-1.lib", 0},
+        {"vulkan/vulkan.hpp", "-lvulkan", "vulkan-1.lib", 0},
+        {"SFML/Graphics.hpp", "-lsfml-graphics -lsfml-window -lsfml-system", "sfml-graphics.lib sfml-window.lib sfml-system.lib", 0},
+        {"SFML/Audio.hpp", "-lsfml-audio -lsfml-system", "sfml-audio.lib sfml-system.lib", 0},
+        {"raylib.h", "-lraylib", "raylib.lib", 0},
+        {"AL/al.h", "-lopenal", "OpenAL32.lib", 0},
+        {"portaudio.h", "-lportaudio", "portaudio.lib", 0},
+        {"png.h", "-lpng -lz", "libpng16.lib zlib.lib", 0},
+        {"jpeglib.h", "-ljpeg", "jpeg.lib", 0},
+        {"webp/decode.h", "-lwebp", "libwebp.lib", 0},
+        {"ft2build.h", "-lfreetype", "freetype.lib", 0},
+        {"X11/Xlib.h", "-lX11", "", 0},
+        {"wayland-client.h", "-lwayland-client", "", 0},
         {"sqlite3.h", "-lsqlite3", "sqlite3.lib", 0},
+        {"libpq-fe.h", "-lpq", "libpq.lib", 0},
+        {"mysql/mysql.h", "-lmysqlclient", "libmysql.lib", 0},
+        {"hiredis/hiredis.h", "-lhiredis", "hiredis.lib", 0},
         {"expat.h", "-lexpat", "expat.lib", 0},
-        {"filesystem", "-lstdc++fs", "", 9},
-        {"stacktrace", "-lstdc++_libbacktrace", "", 14},
-        {"experimental/filesystem", "-lstdc++fs", "", 9},
+        {"yaml.h", "-lyaml", "yaml.lib", 0},
+        {"yaml-cpp/yaml.h", "-lyaml-cpp", "yaml-cpp.lib", 0},
+        {"google/protobuf/message.h", "-lprotobuf", "libprotobuf.lib", 0},
+        {"fmt/core.h", "-lfmt", "fmt.lib", 0},
+        {"fmt/format.h", "-lfmt", "fmt.lib", 0},
+        {"spdlog/spdlog.h", "-lspdlog -lfmt", "spdlog.lib fmt.lib", 0},
+        {"gtest/gtest.h", "-lgtest -lgtest_main", "gtest.lib gtest_main.lib", 0},
+        {"gmock/gmock.h", "-lgmock -lgtest -lgtest_main", "gmock.lib gtest.lib gtest_main.lib", 0},
+        {"catch2/catch_test_macros.hpp", "-lCatch2Main -lCatch2", "Catch2Main.lib Catch2.lib", 0},
+        {"benchmark/benchmark.h", "-lbenchmark -lpthread", "benchmark.lib", 0},
+        {"fftw3.h", "-lfftw3 -lm", "libfftw3-3.lib", 0},
+        {"cblas.h", "-lopenblas", "libopenblas.lib", 0},
+        {"lua.h", "-llua -lm -ldl", "lua.lib", 0},
+        {"Python.h", "-lpython3", "", 0},
+        {"ncurses.h", "-lncurses", "", 0},
+        {"readline/readline.h", "-lreadline", "", 0},
     }};
 
     if (c.v_inputFiles.empty())

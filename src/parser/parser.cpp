@@ -536,8 +536,13 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         if (skipLine)
             continue;
 
-        for (auto key : knownKeys)
-            parseTypos(lineNo, filename, line, key);
+        if (currentBlock.empty() && !isDependencySet && !isTaskSet) {
+            std::string_view probe = trim_view(line);
+            if (!probe.empty() && std::isalpha(static_cast<unsigned char>(probe.front()))) {
+                for (auto key : knownKeys)
+                    parseTypos(lineNo, filename, line, key);
+            }
+        }
 
         if (!currentBlock.empty()) {
             if (line.find("}") != std::string_view::npos) {
