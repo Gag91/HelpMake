@@ -12,7 +12,7 @@ Use : hm [options]
 Commands:
   -h, --help     Output this help message
   -v, --version  Output the program version
-  -b, --build    Build using HelpMake.txt
+  -b, --build    Build your project
   -t, --test     Build and run configs marked Test: true
   -c, --clean    Delete build artifacts (build/HelpMake)
   -l, --license  Output the license information
