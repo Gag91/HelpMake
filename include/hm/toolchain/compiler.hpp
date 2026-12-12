@@ -91,6 +91,10 @@ namespace hm {
             return false;
         }
 
+        virtual bool isPy() const {
+            return false;
+        }
+
         virtual bool writesDepFile() const = 0;
     };
 
@@ -103,5 +107,6 @@ namespace hm {
     std::unique_ptr<Compiler> makeZigCCompiler();
     std::unique_ptr<Compiler> makeZigCppCompiler();
     std::unique_ptr<Compiler> makeGoCompiler();
+    std::unique_ptr<Compiler> makePyCompiler();
 
 } // namespace hm

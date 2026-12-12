@@ -81,6 +81,8 @@ namespace hm {
             return makeZigCppCompiler();
         if (name == "zig cc" || name == "zig-cc" || name == "zigcc" || name == "zig-c")
             return makeZigCCompiler();
+        if (name == "py" || name == "python" || name == "python3")
+            return makePyCompiler();
 
         return std::make_unique<GenericCompiler>(name);
     }

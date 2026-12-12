@@ -21,7 +21,7 @@ namespace hm {
         }
 
         std::string includeFlag(const std::string &p) const override {
-            return p;
+            return "-I" + p;
         }
 
         std::vector<std::string> pchCreateArgs(const std::string &, const std::string &) const override {

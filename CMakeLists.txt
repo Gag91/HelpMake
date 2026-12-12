@@ -64,6 +64,7 @@ add_executable(hm
     src/toolchain/gcc_toolchain.cpp
     src/toolchain/go_toolchain.cpp
     src/toolchain/msvc_toolchain.cpp
+    src/toolchain/py_toolchain.cpp
     src/toolchain/toolchain.cpp
     src/toolchain/zig_toolchain.cpp
     src/toolchain/zigc_toolchain.cpp
