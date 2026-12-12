@@ -6,7 +6,12 @@
 
 #include "hp/colors/color.hpp"
 #include "hp/other/other.hpp"
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <regex>
+#include <sstream>
+#include <utility>
 
 struct ModuleScanResult {
     std::string sourceFile;
@@ -44,6 +49,47 @@ ModuleScanResult parseP1689Json(const std::string &jsonPath, const std::string &
             std::size_t end = content.find('"', start);
             result.requiresModules.push_back(content.substr(start, end - start));
             current = end;
+        }
+    }
+
+    return result;
+}
+
+ModuleScanResult scanModuleSource(const std::string &srcFile) {
+    ModuleScanResult result;
+    result.sourceFile = srcFile;
+
+    std::ifstream in(srcFile);
+    if (!in)
+        return result;
+
+    std::string source((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::string stripped = stripSource(source);
+    const std::regex moduleDeclaration(R"(^\s*(?:export\s+)?module\s+([A-Za-z_][A-Za-z0-9_.:]*)\s*;)");
+    const std::regex moduleImport(R"(^\s*(?:export\s+)?import\s+([A-Za-z_][A-Za-z0-9_.:]*)\s*;)");
+
+    std::istringstream lines(stripped);
+    std::string line;
+    while (std::getline(lines, line)) {
+        std::smatch match;
+        if (std::regex_search(line, match, moduleDeclaration)) {
+            std::string moduleName = match[1].str();
+            if (!moduleName.starts_with(':'))
+                result.providesModule = std::move(moduleName);
+
+            continue;
+        }
+
+        if (std::regex_search(line, match, moduleImport)) {
+            std::string moduleName = match[1].str();
+            
+            if (moduleName.starts_with(':') && !result.providesModule.empty()) {
+                std::size_t partition = result.providesModule.find(':');
+                moduleName = result.providesModule.substr(0, partition) + moduleName;
+            }
+
+            if (std::find(result.requiresModules.begin(), result.requiresModules.end(), moduleName) == result.requiresModules.end())
+                result.requiresModules.push_back(std::move(moduleName));
         }
     }
 
@@ -624,8 +670,20 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 std::vector<std::string> scanArgs = {comp->binary()};
                 for (auto &s : comp->subcommand())
                     scanArgs.push_back(s);
-                for (auto &a : comp->scanDepsArgs(version, file, jsonPath))
+                auto dependencyArgs = comp->scanDepsArgs(version, file, jsonPath);
+                for (auto &a : dependencyArgs)
                     scanArgs.push_back(a);
+
+                if (dependencyArgs.empty() || c.dryRun) {
+                    auto scan = scanModuleSource(file);
+                    scanResults[file] = scan;
+                    if (!scan.providesModule.empty())
+                        moduleToSource[scan.providesModule] = file;
+                    if (c.debug && dependencyArgs.empty()) {
+                        cfg.v_Info[std::format("[Debug] Using source-level module scan for '{}'.", file)] = hp::BRIGHT_BLACK;
+                    }
+                    continue;
+                }
 
                 if (!c.dryRun) {
                     auto res = hm::Process::run(hm::Process::join(scanArgs));
@@ -636,8 +694,12 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                             moduleToSource[scan.providesModule] = file;
                     } else {
                         scanFailures++;
+                        auto scan = scanModuleSource(file);
+                        scanResults[file] = scan;
+                        if (!scan.providesModule.empty())
+                            moduleToSource[scan.providesModule] = file;
                         if (c.debug) {
-                            cfg.v_Info[std::format("[Debug] Scan failed for '{}': {}", file, trim(res.output))] = hp::BRIGHT_BLACK;
+                            cfg.v_Info[std::format("[Debug] Scan failed for '{}': {}; using source-level scan.", file, trim(res.output))] = hp::BRIGHT_BLACK;
                         }
                     }
                 }
@@ -693,10 +755,12 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             }
 
             if (scanFailures > 0 && !c.quiet) {
-                cfg.v_Info[std::format("{} Warning: {} module file(s) failed to scan. Compiling in listed order.", tag, scanFailures)] = hp::YELLOW;
+                cfg.v_Info[std::format("{} Warning: Compiler dependency scanning failed for {} module file(s); source-level scanning was used.", tag, scanFailures)] = hp::YELLOW;
             }
 
             moduleFiles = sortedModules;
+            expandedFiles = moduleFiles;
+            expandedFiles.insert(expandedFiles.end(), regularFiles.begin(), regularFiles.end());
         }
 
         if (c.debug && c.rebuild)

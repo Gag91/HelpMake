@@ -34,10 +34,10 @@ Gen {
 
 # ---------- Variables ---------------
 Set {
-    CPP_SOURCE: src/**/*.cpp
-    INCLUDE_DIR: include
-    WARN: -Wall -Werror -Wextra -Wpedantic -Wshadow -Wconversion -Wcast-align -Wformat=2
-    FLAGS: -pedantic-errors -O2
+    CPP_SOURCE = src/**/*.cpp
+    INCLUDE_DIR = include
+    WARN = -Wall -Werror -Wextra -Wpedantic -Wshadow -Wconversion -Wcast-align -Wformat=2
+    FLAGS = -pedantic-errors -O2
 }
 # ---------- Input Files---------------
 
@@ -73,7 +73,7 @@ Config: debug {
 }
 
 # ============================================================
-# Test configurations - hm test
+# Test configurations - hm --test
 # ============================================================
 
 # ---------- All Test --------------------

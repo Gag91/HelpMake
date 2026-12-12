@@ -770,7 +770,8 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
         if (it->is_regular_file() && hasHeaderExt(path)) {
             auto rel = path.lexically_relative(".");
             allHeaders.push_back(rel);
-            headerDirs.push_back(rel.parent_path().generic_string());
+            auto parent = rel.parent_path();
+            headerDirs.push_back(parent.empty() ? "." : parent.generic_string());
         }
     }
 
@@ -825,6 +826,9 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
     if (c.includeFiles.empty())
         c.includeFiles = headerDirs;
 
+    c.includeFiles.erase(
+        std::remove_if(c.includeFiles.begin(), c.includeFiles.end(), [](const auto &dir) { return dir.empty(); }),
+        c.includeFiles.end());
     c.includeFiles = hp::remove::duplicates(c.includeFiles);
 
     if (c.includeFiles.empty())
@@ -832,6 +836,8 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
 
     auto comp = hm::makeCompiler(c.compiler);
     for (const auto &dir : c.includeFiles) {
+        if (dir.empty())
+            continue;
         if (!c.flags.empty())
             c.flags += ' ';
         c.flags += comp->includeFlag(dir);
