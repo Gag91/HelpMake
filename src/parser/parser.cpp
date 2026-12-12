@@ -169,7 +169,7 @@ int Parser::parse() {
 
     if (!cfg.v_Errors.empty()) {
         for (const auto &e : cfg.v_Errors)
-            hp::printCl(e, hp::RED);
+            hp::printlnCl(e, hp::RED);
         hp::printlnCl(std::format("\n[HelpMake] {} Errors generated.\n[HelpMake] {}", cfg.v_Errors.size(), cfg.check ? "" : "Build Failed"), hp::RED);
         return 1;
     }
@@ -536,6 +536,9 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         if (skipLine)
             continue;
 
+        if (trim_view(line).empty())
+            continue;
+
         if (currentBlock.empty() && !isDependencySet && !isTaskSet) {
             std::string_view probe = trim_view(line);
             if (!probe.empty() && std::isalpha(static_cast<unsigned char>(probe.front()))) {
@@ -852,9 +855,9 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         } else if (line.find("}") != std::string_view::npos && isVarSet) {
             isVarSet = false;
         } else if (isVarSet) {
-            std::size_t pos = line.find(':');
+            std::size_t pos = line.find('=');
             if (pos == std::string_view::npos) {
-                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Missing ':' in '{}'", filename.string(), lineNo, line));
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Missing '=' in '{}'", filename.string(), lineNo, line));
                 continue;
             }
             std::string key = std::string(trim_view(line.substr(0, pos)));

@@ -919,11 +919,11 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         if (exitCode == 0) {
             std::vector<std::string> args;
             std::string binary;
+            auto outputParent = std::filesystem::path(c.output).parent_path();
+            if (!c.dryRun && !outputParent.empty())
+                std::filesystem::create_directories(outputParent);
 
             if (c.kind == "static") {
-                auto parent = std::filesystem::path(c.output).parent_path();
-                if (!c.dryRun && !parent.empty())
-                    std::filesystem::create_directories(parent);
                 if (!c.dryRun)
                     std::filesystem::remove(c.output);
 
