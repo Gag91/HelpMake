@@ -2,6 +2,25 @@
 
 All notable changes to HelpMake.
 
+## [12.6.0] - 2026-12-18
+
+### Added
+- `List: name {}` and `For: item in list {}` for repeating HelpMake syntax, with `${item}` and glob expansion.
+- Python compilation support through the `python` toolchain.
+- MSVC conformance flags, enabled by default and configurable with `MsConformance:`.
+- Auto detection of `import std`.
+- Module scanning fallback, including Clang module imports and partitions.
+
+### Changed
+- Upgraded auto detection of include dirs and link flags.
+- Modified docs.
+
+### Fixed
+
+- Corrected Zig include flags and creation of executable output directories.
+- Preserved both `:` and `=` assignments in `Set {}` blocks.
+- Fixed CMake generator.
+
 ## [12.5.2] - 2026-11-29
 
 ### Changed

@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)]()
-[![Version](https://img.shields.io/badge/version-12.4.0-green.svg)](https://github.com/Gag91/Help_Make/releases)
+[![Version](https://img.shields.io/badge/version-12.6.0-green.svg)](https://github.com/Gag91/Help_Make/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/Gag91/Help_Make?style=social)](https://github.com/Gag91/Help_Make/stargazers)
 
 HelpMake is a build system for people who think CMake is too much and Make is too little.

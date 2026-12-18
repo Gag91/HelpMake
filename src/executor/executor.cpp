@@ -82,7 +82,7 @@ ModuleScanResult scanModuleSource(const std::string &srcFile) {
 
         if (std::regex_search(line, match, moduleImport)) {
             std::string moduleName = match[1].str();
-            
+
             if (moduleName.starts_with(':') && !result.providesModule.empty()) {
                 std::size_t partition = result.providesModule.find(':');
                 moduleName = result.providesModule.substr(0, partition) + moduleName;
@@ -1148,11 +1148,19 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
             if (c.dryRun && c.run)
                 hp::printlnCl(std::format("{} Would run: {}", tag, c.output), hp::CYAN);
-            if (!c.dryRun && exitCode == 0 && c.run) {
-                if (showOutput)
-                    hp::printlnCl(std::format("{} Running: {}", tag, c.output), hp::CYAN);
 
-                auto runResult = hm::Process::run("\"" + c.output + "\"");
+            bool shouldRun = c.run || !c.run_beforeCmd.empty() || !c.run_afterCmd.empty();
+            if (shouldRun) {
+                std::string runCmd = std::format("\"{}\"", c.output);
+                if (!c.run_beforeCmd.empty())
+                    runCmd = std::format("{} {}", c.run_beforeCmd, runCmd);
+                if (!c.run_afterCmd.empty())
+                    runCmd = std::format("{} {}", runCmd, c.run_afterCmd);
+
+                if (showOutput)
+                    hp::printlnCl(std::format("{} Running: {}", tag, runCmd), hp::CYAN);
+
+                auto runResult = hm::Process::run(runCmd);
                 exitCode = runResult.exitCode;
 
                 if (!runResult.output.empty()) {
@@ -1229,11 +1237,19 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
         if (c.dryRun && c.run)
             hp::printlnCl(std::format("[HelpMake] Would run: {}", c.output), hp::CYAN);
-        if (!c.dryRun && exitCode == 0 && c.run) {
-            if (showOutput)
-                hp::printlnCl(std::format("{} Running: {}", tag, c.output), hp::CYAN);
 
-            auto runResult = hm::Process::run("\"" + c.output + "\"");
+        bool shouldRun = c.run || !c.run_beforeCmd.empty() || !c.run_afterCmd.empty();
+        if (shouldRun) {
+            std::string runCmd = std::format("\"{}\"", c.output);
+            if (!c.run_beforeCmd.empty())
+                runCmd = std::format("{} {}", c.run_beforeCmd, runCmd);
+            if (!c.run_afterCmd.empty())
+                runCmd = std::format("{} {}", runCmd, c.run_afterCmd);
+
+            if (showOutput)
+                hp::printlnCl(std::format("{} Running: {}", tag, runCmd), hp::CYAN);
+
+            auto runResult = hm::Process::run(runCmd);
             exitCode = runResult.exitCode;
 
             if (!runResult.output.empty()) {

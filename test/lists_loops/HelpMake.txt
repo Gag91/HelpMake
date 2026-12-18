@@ -1,0 +1,46 @@
+Set {
+    COMPILER: g++
+    STANDARD = std=c++20
+    COLON_FLAG: -DSET_FROM_COLON=1
+    EQUALS_FLAG = -DSET_FROM_EQUALS=1
+}
+
+List: apps {
+    alpha
+    beta
+}
+
+For: app in apps {
+    Config: app-${app} {
+        Test: true
+        Compiler: [[COMPILER]]
+        Version: [[STANDARD]]
+        Output: build/app-${app}.exe
+        InputFiles: ${app}.cpp
+        Flags {
+            [[COLON_FLAG]]
+            [[EQUALS_FLAG]]
+            -DAPP_${app}=1
+        }
+    }
+}
+
+List: source_files {
+    *.cpp
+}
+
+For: source in *.cpp {
+    Config: glob-${source} {
+        Test: true
+        Compiler: [[COMPILER]]
+        Version: [[STANDARD]]
+        Output: build/glob-${source}.exe
+        InputFiles: ${source}
+        Flags {
+            [[COLON_FLAG]]
+            [[EQUALS_FLAG]]
+            -DAPP_alpha=1
+            -DAPP_beta=1
+        }
+    }
+}

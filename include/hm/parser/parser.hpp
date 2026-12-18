@@ -70,6 +70,7 @@ class Parser {
     bool isGitCheckout(const std::string &path, const std::string &url) const;
     bool removeGitCheckout(const std::string &path, std::string &error) const;
 
+    std::string expandListsAndLoops(const std::string &source);
     std::optional<std::string> fieldValue(std::string_view line, std::string_view key);
     void appendInputFiles(Config &c, const std::string &value);
     void appendIncludes(Config &c, const std::string &value);

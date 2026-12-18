@@ -52,7 +52,7 @@ features:
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://isocpp.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)]()
-[![Version](https://img.shields.io/badge/version-12.4.0-green.svg)](https://github.com/Gag91/Help_Make/releases)
+[![Version](https://img.shields.io/badge/version-12.6.0-green.svg)](https://github.com/Gag91/Help_Make/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/Gag91/Help_Make?style=social)](https://github.com/Gag91/Help_Make/stargazers)
 
 HelpMake is a build system for people who think CMake is too much and Make is too little.
@@ -183,6 +183,7 @@ Compiles C, C++, Zig, Go, Assembly or anything with a CLI compiler. Built-in too
 - **`Dependency: name { }`** - fetch, link flags, use case example: `Depends: sdl`. Cache at `build/HelpMake/dep/`.
 - ** Git dependencies** - `hm --update-lock` saves exact Git hash in `HelpMake.lock`, `hm -b --frozen` to use them.
 - **`Set { }` variables** - `[[name]]` variables, `--var NAME=VALUE` to override an existing variable.
+- **Lists and `For` loops** - repeat any HelpMake block or fields from explicit values or file globs.
 - **Conditionals** - `win:`, `linux:`, `mac:`, `?foo.txt:`, `clang:`, `gcc:`, `!tag:` on any line.
 - **Precompiled headers** - `PCH:` field. Works on GCC, Clang, MSVC, Zig C++.
 - **C++20 modules** - `Modules { }` block. Precompiles modules and link them.

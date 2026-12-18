@@ -12,7 +12,7 @@ Set {
     OPT: -O2
 }
 ```
-Each line inside `Set { }` is `name: value`. Names are case-sensitive and may not contain spaces.
+Each line inside `Set { }` is `name: value` or `name=value`. Names are case-sensitive and may not contain spaces.
 
 ## Using variables
 

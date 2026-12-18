@@ -390,6 +390,33 @@ int main(int argc, char *argv[]) {
 
         hp::printlnCl(std::format("Created {} project in ./{}", tplName, projName), hp::GREEN);
         return 0;
+    } else if (argument == "--run-after" || argument == "-ra" || argument == "--run-before" || argument == "-rb") {
+        bool isAfter = (argument == "--run-after" || argument == "-ra");
+        if (argc < 3) {
+            hp::printlnCl(std::format("[HelpMake] Error: Missing command after '{}'.", argument), hp::RED);
+            return 1;
+        }
+
+        std::string text;
+        for (int i = 2; i < argc; ++i) {
+            if (!text.empty())
+                text += " ";
+            text += argv[i];
+        }
+
+        if (isAfter)
+            config.run_afterCmd = text;
+        else
+            config.run_beforeCmd = text;
+
+        Parser parse(filename, config);
+        if (parse.parse() != 0) {
+            hp::printlnCl("[HelpMake] Error: Failed to parse build configuration.", hp::RED);
+            return 1;
+        }
+
+        Config raw = parse.getConfig();
+        return 0;
     } else if (argument == "--build" || argument == "-b" ||
                (argument.size() > 1 && argument[0] == '-' && argument[1] != '-' && argument.find('b') != std::string_view::npos)) {
         return hm::cli::build(argc, argv, config, filename);

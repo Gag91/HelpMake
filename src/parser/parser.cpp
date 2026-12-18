@@ -3,6 +3,7 @@
 #include "hm/generator/generator.hpp"
 #include "hm/process/process.hpp"
 #include "hm/util/bools.hpp"
+#include "hm/util/containers.hpp"
 #include "hm/util/strings.hpp"
 #include "hm/util/system.hpp"
 #include "hp/colors/color.hpp"
@@ -20,6 +21,85 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+struct ParsedBlock {
+    std::vector<std::size_t> bodyLines;
+    std::size_t endLine = 0;
+    bool closed = false;
+};
+
+std::string stripConfigComment(std::string_view line) {
+    std::string processed;
+    processed.reserve(line.size());
+    bool inQuotes = false;
+
+    for (std::size_t i = 0; i < line.size(); ++i) {
+        const char c = line[i];
+        if (c == '"') {
+            inQuotes = !inQuotes;
+            processed += c;
+        } else if (c == '#' && !inQuotes) {
+            if (i + 1 < line.size() && line[i + 1] == '#') {
+                processed += '#';
+                ++i;
+            } else {
+                break;
+            }
+        } else {
+            processed += c;
+        }
+    }
+
+    return processed;
+}
+
+int configBraceDelta(std::string_view line) {
+    bool inQuotes = false;
+    int delta = 0;
+
+    for (char c : line) {
+        if (c == '"') {
+            inQuotes = !inQuotes;
+        } else if (!inQuotes && c == '{') {
+            ++delta;
+        } else if (!inQuotes && c == '}') {
+            --delta;
+        }
+    }
+
+    return delta;
+}
+
+ParsedBlock collectBlock(const std::vector<std::string> &lines, std::size_t startLine) {
+    ParsedBlock block;
+    int depth = configBraceDelta(stripConfigComment(lines[startLine]));
+
+    if (depth != 1)
+        return block;
+
+    for (std::size_t lineNo = startLine + 1; lineNo < lines.size(); ++lineNo) {
+        const std::string visibleLine = stripConfigComment(lines[lineNo]);
+        depth += configBraceDelta(visibleLine);
+        if (depth <= 0) {
+            block.endLine = lineNo;
+            block.closed = depth == 0;
+            return block;
+        }
+
+        block.bodyLines.push_back(lineNo);
+    }
+
+    return block;
+}
+
+bool validIdentifier(std::string_view value) {
+    if (value.empty() || !(std::isalpha(static_cast<unsigned char>(value.front())) || value.front() == '_'))
+        return false;
+
+    return std::ranges::all_of(value, [](unsigned char c) -> bool {
+        return std::isalnum(c) || c == '_';
+    });
+}
 
 std::vector<std::string> Parser::splitArgs(const std::string &args) {
     std::vector<std::string> result;
@@ -93,8 +173,12 @@ int Parser::parse() {
         return 1;
     }
 
-    auto sections = splitIntoFileSections(file);
+    std::ostringstream source;
+    source << file.rdbuf();
     file.close();
+    const std::string expandedSource = expandListsAndLoops(source.str());
+    std::istringstream expandedFile(expandedSource);
+    auto sections = splitIntoFileSections(expandedFile);
 
     for (auto &sec : sections) {
         if (sec.configName.empty()) {
@@ -160,18 +244,18 @@ int Parser::parse() {
             return rc;
     }
 
-    if (cfg.allCfgs) {
-        std::vector<std::string> names;
-        for (const auto &[n, _] : configs)
-            names.push_back(n);
-        executeConfigs(names);
-    }
-
     if (!cfg.v_Errors.empty()) {
         for (const auto &e : cfg.v_Errors)
             hp::printlnCl(e, hp::RED);
         hp::printlnCl(std::format("\n[HelpMake] {} Errors generated.\n[HelpMake] {}", cfg.v_Errors.size(), cfg.check ? "" : "Build Failed"), hp::RED);
         return 1;
+    }
+
+    if (cfg.allCfgs) {
+        std::vector<std::string> names;
+        for (const auto &[n, _] : configs)
+            names.push_back(n);
+        executeConfigs(names);
     }
 
     if (cfg.output.empty()) {
@@ -222,6 +306,231 @@ int Parser::parse() {
 
     addTime(cfg.v_Times, "Parse", t0);
     return 0;
+}
+
+std::string Parser::expandListsAndLoops(const std::string &source) {
+    std::vector<std::string> lines;
+    std::istringstream input(source);
+    std::string line;
+
+    while (std::getline(input, line))
+        lines.push_back(line);
+
+    std::map<std::string, std::vector<std::string>> lists;
+    std::vector<std::string> expandedLines;
+    int blockDepth = 0;
+
+    for (std::size_t lineNo = 0; lineNo < lines.size();) {
+        const std::string visibleLine = stripConfigComment(lines[lineNo]);
+        const std::string trimmedLine = trim(visibleLine);
+        const bool atRoot = blockDepth == 0;
+
+        if (trimmedLine.starts_with("List:") || trimmedLine.starts_with("For:")) {
+            const bool isList = trimmedLine.starts_with("List:");
+            const std::string_view keyword = isList ? "List:" : "For:";
+
+            if (isList && !atRoot) {
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: List blocks must be declared at the root level.", filename.string(), lineNo + 1));
+                ParsedBlock block = collectBlock(lines, lineNo);
+                if (!block.closed) {
+                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Unclosed List block.", filename.string(), lineNo + 1));
+                    break;
+                }
+
+                lineNo = block.endLine + 1;
+                continue;
+            }
+
+            const std::size_t openBrace = trimmedLine.find('{');
+            if (openBrace == std::string::npos || !trim_view(std::string_view(trimmedLine).substr(openBrace + 1)).empty()) {
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Malformed {} block. Use '{} ... {{' on its own line.", filename.string(), lineNo + 1, isList ? "List" : "For", keyword));
+                ++lineNo;
+                continue;
+            }
+
+            ParsedBlock block = collectBlock(lines, lineNo);
+            if (!block.closed) {
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Unclosed {} block.", filename.string(), lineNo + 1, isList ? "List" : "For"));
+                break;
+            }
+
+            const std::string declaration = std::string(trim_view(std::string_view(trimmedLine).substr(keyword.size(), openBrace - keyword.size())));
+            if (isList) {
+                if (!validIdentifier(declaration)) {
+                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Invalid List name '{}'.", filename.string(), lineNo + 1, declaration));
+                    lineNo = block.endLine + 1;
+                    continue;
+                }
+
+                if (lists.contains(declaration)) {
+                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Duplicate List name '{}'.", filename.string(), lineNo + 1, declaration));
+                    lineNo = block.endLine + 1;
+                    continue;
+                }
+
+                std::vector<std::string> values;
+                bool invalidEntry = false;
+                for (std::size_t itemLineNo : block.bodyLines) {
+                    const std::string value = trim(stripConfigComment(lines[itemLineNo]));
+                    if (value.empty())
+                        continue;
+
+                    if (value.find_first_of("{}") != std::string::npos) {
+                        cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: List entries must be one value per line.", filename.string(), itemLineNo + 1));
+                        invalidEntry = true;
+                        continue;
+                    }
+
+                    if (value.find('*') != std::string::npos) {
+                        Config globConfig;
+                        globConfig.v_inputFiles.push_back(value);
+                        std::vector<std::string> matches = expandInputs(globConfig);
+                        if (matches.empty()) {
+                            cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: List glob '{}' matched no files.", filename.string(), itemLineNo + 1, value));
+                            invalidEntry = true;
+                            continue;
+                        }
+                        values.insert(values.end(), matches.begin(), matches.end());
+                    } else {
+                        values.push_back(value);
+                    }
+                }
+
+                if (values.empty() && !invalidEntry) {
+                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: List '{}' has no values.", filename.string(), lineNo + 1, declaration));
+                }
+                lists.emplace(declaration, std::move(values));
+            } else {
+                std::istringstream declarationStream(declaration);
+                std::string variable;
+                std::string inKeyword;
+                std::string listName;
+                std::string extra;
+
+                declarationStream >> variable >> inKeyword >> listName;
+                bool isValidList = validIdentifier(listName) || listName.find('*') != std::string::npos;
+                if (!validIdentifier(variable) || inKeyword != "in" || !isValidList || (declarationStream >> extra)) {
+                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Expected For: variable in list {{ .", filename.string(), lineNo + 1));
+                    lineNo = block.endLine + 1;
+                    continue;
+                }
+
+                std::vector<std::string> items;
+                std::vector<std::string> globMatches;
+
+                auto list = lists.find(listName);
+                if (list != lists.end()) {
+                    items = list->second;
+                } else if (listName.find('*') != std::string::npos) {
+                    Config globConfig;
+                    globConfig.v_inputFiles.push_back(listName);
+                    globMatches = expandInputs(globConfig);
+
+                    if (globMatches.empty()) {
+                        cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: For loop glob '{}' matched no files.", filename.string(), lineNo + 1, listName));
+                        lineNo = block.endLine + 1;
+                        continue;
+                    }
+                    items = globMatches;
+                } else {
+                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Unknown List '{}'. Lists must be declared before use.", filename.string(), lineNo + 1, listName));
+                    lineNo = block.endLine + 1;
+                    continue;
+                }
+
+                bool validBody = true;
+                for (std::size_t bodyLineNo : block.bodyLines) {
+                    const std::string bodyVisible = stripConfigComment(lines[bodyLineNo]);
+                    const std::string bodyTrimmed = trim(bodyVisible);
+
+                    if (bodyTrimmed.starts_with("For:")) {
+                        cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Nested For blocks are not supported.", filename.string(), bodyLineNo + 1));
+                        validBody = false;
+                    }
+                }
+
+                if (validBody) {
+                    for (const std::string &value : items) {
+                        for (std::size_t bodyLineNo : block.bodyLines) {
+                            std::string expandedLine;
+                            const std::string &sourceLine = lines[bodyLineNo];
+                            bool inQuotes = false;
+
+                            for (std::size_t i = 0; i < sourceLine.size();) {
+                                if (sourceLine[i] == '"') {
+                                    inQuotes = !inQuotes;
+                                    expandedLine += sourceLine[i++];
+                                    continue;
+                                }
+
+                                if (!inQuotes && sourceLine[i] == '#') {
+                                    if (i + 1 < sourceLine.size() && sourceLine[i + 1] == '#') {
+                                        expandedLine += "##";
+                                        i += 2;
+                                        continue;
+                                    }
+                                    expandedLine += sourceLine.substr(i);
+                                    break;
+                                }
+
+                                if (sourceLine[i] != '$' || i + 1 >= sourceLine.size()) {
+                                    expandedLine += sourceLine[i++];
+                                    continue;
+                                }
+
+                                if (sourceLine[i + 1] == '$') {
+                                    expandedLine += '$';
+                                    i += 2;
+                                    continue;
+                                }
+
+                                if (sourceLine[i + 1] != '{') {
+                                    expandedLine += sourceLine[i++];
+                                    continue;
+                                }
+
+                                const std::size_t closeBrace = sourceLine.find('}', i + 2);
+                                if (closeBrace == std::string::npos) {
+                                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Unterminated For placeholder.", filename.string(), bodyLineNo + 1));
+                                    validBody = false;
+                                    break;
+                                }
+
+                                const std::string_view placeholder(sourceLine.data() + i + 2, closeBrace - i - 2);
+                                if (placeholder != variable) {
+                                    cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Unknown For placeholder '${{{}}}'.", filename.string(), bodyLineNo + 1, placeholder));
+                                    validBody = false;
+                                    break;
+                                }
+
+                                expandedLine += value;
+                                i = closeBrace + 1;
+                            }
+                            if (!validBody)
+                                break;
+
+                            expandedLines.push_back(std::move(expandedLine));
+                        }
+                        if (!validBody)
+                            break;
+                    }
+                }
+            }
+
+            lineNo = block.endLine + 1;
+            continue;
+        }
+
+        expandedLines.push_back(lines[lineNo]);
+        blockDepth += configBraceDelta(visibleLine);
+        lineNo++;
+    }
+
+    std::ostringstream output;
+    for (const std::string &expandedLine : expandedLines)
+        output << expandedLine << '\n';
+
+    return output.str();
 }
 
 int Parser::updateLock() {
@@ -348,30 +657,7 @@ std::vector<FileSection> Parser::splitIntoFileSections(std::istream &in) {
     while (std::getline(in, line)) {
         ++lineNo;
 
-        bool inQuotes = false;
-
-        std::string processed;
-        processed.reserve(line.size());
-
-        for (std::size_t i = 0; i < line.size(); ++i) {
-            const char c = line[i];
-
-            if (c == '"') {
-                inQuotes = !inQuotes;
-                processed += c;
-            } else if (c == '#' && !inQuotes) {
-                if (i + 1 < line.size() && line[i + 1] == '#') {
-                    processed += '#';
-                    ++i;
-                } else {
-                    break;
-                }
-            } else {
-                processed += c;
-            }
-        }
-
-        line = std::move(processed);
+        line = stripConfigComment(line);
 
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
@@ -437,7 +723,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
     if (!isRoot && cfg.debug)
         hp::printlnCl(std::format("\nFound Config {}:", section.configName), hp::CYAN);
 
-    static constexpr std::array<std::string_view, 39> knownKeys = {
+    static constexpr std::array<std::string_view, 41> knownKeys = {
         "Compiler:",
         "Version:",
         "Output:",
@@ -459,6 +745,8 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         "Ccache:",
         "Target:",
         "MsConformance:",
+        "Run-After:",
+        "Run-Before:",
         "Copy {",
         "InputFiles {",
         "Includes {",
@@ -501,6 +789,8 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         {"Version:", {&Config::version, false}},
         {"Output:", {&Config::output, false}},
         {"PCH:", {&Config::pch, false}},
+        {"Run-After:", {&Config::run_afterCmd, false}},
+        {"Run-Before:", {&Config::run_beforeCmd, false}},
         {"Target:", {&Config::target, true}},
         {"Linker:", {&Config::linker, true}},
     };
@@ -855,9 +1145,9 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         } else if (line.find("}") != std::string_view::npos && isVarSet) {
             isVarSet = false;
         } else if (isVarSet) {
-            std::size_t pos = line.find('=');
+            std::size_t pos = line.find_first_of(":=");
             if (pos == std::string_view::npos) {
-                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Missing '=' in '{}'", filename.string(), lineNo, line));
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Missing ':' or '=' in '{}'", filename.string(), lineNo, line));
                 continue;
             }
             std::string key = std::string(trim_view(line.substr(0, pos)));

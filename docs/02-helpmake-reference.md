@@ -13,7 +13,7 @@ A `HelpMake.txt` file contains, in any order:
 1. **Scalar fields** - `Compiler:`, `Version:`, `Output:`, etc.
 2. **Blocks** - `InputFiles { }`, `Flags { }`, etc.
 3. **Config blocks** - named subtargets that inherit from the root
-4. **`Set { }` blocks** - variable definitions
+4. **`Set { }`, `List: name { }` and `For: item in list { }` blocks** - variables and repeated syntax
 5. **Dependency blocks** - external libraries to fetch and build (root-only)
 
 Anything outside a block is parsed as a root-level field. Anything inside a `Config: name { }` block overrides the root for that config only.
@@ -288,6 +288,43 @@ Set {
     CXX_STD: c++20
 }
 ```
+
+### Lists and `For` loops
+
+`List: name {}` defines a list, with one value per line. A list value containing a glob is expanded using the same rules as `InputFiles {}`. Glob matches are sorted; a glob that matches no files is an error.
+
+`For: variable in list { }` repeats its body once for each list value. Use `${variable}` anywhere in the body to insert the current value. The body is expanded as ordinary HelpMake text, so it can contain any syntax that is valid at that location, the generated text is then parsed normally.
+
+```txt
+List: tests11 {
+    any
+    atomic
+    flat_map
+}
+
+For: test in tests11 {
+    Config: test-${test}-11 {
+        Test: true
+        Run: true
+        Version: -std=c++11
+        InputFiles {
+            test/doctest_main.cpp
+            test/t-${test}-11.cpp
+        }
+    }
+}
+```
+
+List globs produce file paths that can be used as the loop value:
+
+```txt
+List: sources {
+    src/*.cpp
+}
+```
+
+Declare lists at the root level before using them. `For` loops can appear wherever their body is valid HelpMake syntax. Nested loops are not supported(yet). Use `$$` to emit a literal `$` in a loop body.
+
 `Arguments { }`
 Per-config boolean flags (only valid inside a Config: block):
 
