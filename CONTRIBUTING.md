@@ -19,7 +19,7 @@ Thanks for your interest. HelpMake is a small project, currently maintained by o
 
 - To build the project: run `hm -b` from the repo root. `HelpMake.txt` is already configured for self-hosting.
 - If you don't have `hm` yet (e.g. you're fixing `hm` itself), build using `install.bat` for windows or `install.sh` for linux - then run `hm -b` to confirm self-hosting still works.
-- Before opening a PR, run `hm test`. It builds and runs every config marked `Test: true`. If your change breaks a test, that's a bug in your change.
+- Before opening a PR, run `hm --test`. It builds and runs every config marked `Test: true`. If your change breaks a test, that's a bug in your change.
 - If you're adding a feature, add a `Test: true` config that exercises it.
 - If you're adding a new CLI flag, add it to the `else if` chain in `src/cli/build.cpp`. If you're adding a new config-file field, add it to `parseSection` in `src/parser/parser.cpp`, to `knownKeys` (so typos like `Conpiler:` are caught), and to the `Config` struct. Both need a `Test: true` config that exercises them.
 
@@ -46,4 +46,4 @@ What usually gets declined:
 - Contributions are accepted under the MIT license of the project. If you don't want your code to be MIT-licensed, don't send a PR.
 
 ## Code of Conduct
-Be civil. Critique code, not people. Report concerns to `xavi640` on Discord - bad behavior gets a warning, then a ban.
+Be civil. Critique code, not people. Report concerns to `xxavi640` on Discord - bad behavior gets a warning, then a ban.

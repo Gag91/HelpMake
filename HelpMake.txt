@@ -4,7 +4,7 @@
 # Self-build (no config):   hm -b
 # Release build:            hm -b --config release
 # All configs:              hm -b --config-all
-# Run tests:                hm test
+# Run tests:                hm --test
 # Watch mode:               hm -b --watch --run
 # ============================================================
 
