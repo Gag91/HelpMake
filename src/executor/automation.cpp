@@ -49,7 +49,7 @@ int Parser::autoCompiler(Config &c, const std::string &tag) {
 
     static const std::vector<CompilerGroup> compilerGroups = {
         {{".c"}, {{"gcc", ""}, {"clang", ""}, {"zig", "cc"}}, "C"},
-        {{".cpp", ".cxx", ".cc"}, {{"g++", ""}, {"clang++", ""}, {"cl", ""}, {"zig", "c++"}}, "C++"},
+        {{".cpp", ".cxx", ".cc"}, {{"g++", ""}, {"clang++", ""}, {"cl", ""}, {"zig", "c++"}, {"g++-16", ""}, {"g++-15", ""}, {"g++-14", ""}}, "C++"},
         {{".zig"}, {{"zig", ""}}, "Zig"},
         {{".go"}, {{"go", ""}}, "Go"},
         {{".rs"}, {{"rustc", ""}}, "Rust"},

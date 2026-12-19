@@ -517,23 +517,19 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
     std::string compileFlags, linkFlags;
 
-    {
-        std::istringstream iss(CommandFlags);
-        std::string tok;
-        while (iss >> tok) {
-            bool isLinker = tok.rfind("-l", 0) == 0 || tok.rfind("/l", 0) == 0 ||
-                            tok.rfind("-L", 0) == 0 || tok.rfind("-Wl,", 0) == 0 ||
-                            tok.rfind("-fuse-ld=", 0) == 0 ||
-                            tok.ends_with(".a") || tok.ends_with(".lib") || tok.ends_with(".so");
-            if (isLinker) {
-                if (!linkFlags.empty())
-                    linkFlags += " ";
-                linkFlags += tok;
-            } else {
-                if (!compileFlags.empty())
-                    compileFlags += " ";
-                compileFlags += tok;
-            }
+    for (const auto &tok : splitArgs(CommandFlags)) {
+        bool isLinker = tok.rfind("-l", 0) == 0 || tok.rfind("/l", 0) == 0 ||
+                        tok.rfind("-L", 0) == 0 || tok.rfind("-Wl,", 0) == 0 ||
+                        tok.rfind("-fuse-ld=", 0) == 0 ||
+                        tok.ends_with(".a") || tok.ends_with(".lib") || tok.ends_with(".so");
+        if (isLinker) {
+            if (!linkFlags.empty())
+                linkFlags += " ";
+            linkFlags += tok;
+        } else {
+            if (!compileFlags.empty())
+                compileFlags += " ";
+            compileFlags += tok;
         }
     }
 
@@ -793,9 +789,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
             const std::size_t responseArgStart = args.size();
 
-            std::istringstream iss(compileFlags);
-            std::string tok;
-            while (iss >> tok)
+            for (const auto &tok : splitArgs(compileFlags))
                 args.push_back(tok);
 
             bool isModFile = isModule(file) || isDeclaredModule(file, c.v_Modules);
@@ -1004,9 +998,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                     binary += s;
                 }
 
-                std::istringstream iss(compileFlags);
-                std::string tok;
-                while (iss >> tok)
+                for (const auto &tok : splitArgs(compileFlags))
                     args.push_back(tok);
 
                 for (const auto &obj : objects)
@@ -1018,8 +1010,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
 
                 if (!comp->isMSVC() && !linkFlags.empty()) {
                     std::vector<std::string> groupFlags;
-                    std::istringstream iss2(linkFlags);
-                    while (iss2 >> tok) {
+                    for (const auto &tok : splitArgs(linkFlags)) {
                         if (tok.rfind("-fuse-ld=", 0) == 0) {
                             args.push_back(tok);
                         } else {
@@ -1033,9 +1024,8 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                         args.push_back("-Wl,--end-group");
                     }
                 } else {
-                    std::istringstream iss2(linkFlags);
-                    while (iss2 >> tok)
-                        args.push_back(tok);
+                    for (const auto &ltok : splitArgs(linkFlags))
+                        args.push_back(ltok);
                 }
 
                 for (auto &a : comp->executableOutputArgs(c.output))
@@ -1189,13 +1179,10 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             args.push_back("build-exe");
         }
 
-        std::istringstream iss(compileFlags);
-        std::string tok;
-        while (iss >> tok)
+        for (const auto &tok : splitArgs(compileFlags))
             args.push_back(tok);
 
-        std::istringstream iss2(linkFlags);
-        while (iss2 >> tok)
+        for (const auto &tok : splitArgs(linkFlags))
             args.push_back(tok);
 
         std::vector<std::string> inputs = splitArgs(c.inputFile);

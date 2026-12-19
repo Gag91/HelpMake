@@ -103,10 +103,27 @@ bool validIdentifier(std::string_view value) {
 
 std::vector<std::string> Parser::splitArgs(const std::string &args) {
     std::vector<std::string> result;
-    std::istringstream iss(args);
-    std::string token;
-    while (iss >> token)
-        result.push_back(token);
+    std::string current;
+    bool inQuotes = false;
+
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const char c = args[i];
+        if (c == '"' && (i == 0 || args[i - 1] != '\\')) {
+            inQuotes = !inQuotes;
+            current += c;
+        } else if (std::isspace(static_cast<unsigned char>(c)) && !inQuotes) {
+            if (!current.empty()) {
+                result.push_back(std::move(current));
+                current.clear();
+            }
+        } else {
+            current += c;
+        }
+    }
+
+    if (!current.empty())
+        result.push_back(std::move(current));
+
     return result;
 }
 
@@ -232,14 +249,14 @@ int Parser::parse() {
             return rc;
     }
 
-    if (cfg.output.empty()) {
-        int rc = autoOutput(cfg, "[HelpMake]");
+    if (cfg.kind.empty()) {
+        int rc = autoKind(cfg, "[HelpMake]");
         if (rc != 0)
             return rc;
     }
 
-    if (cfg.kind.empty()) {
-        int rc = autoKind(cfg, "[HelpMake]");
+    if (cfg.output.empty()) {
+        int rc = autoOutput(cfg, "[HelpMake]");
         if (rc != 0)
             return rc;
     }
@@ -723,7 +740,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
     if (!isRoot && cfg.debug)
         hp::printlnCl(std::format("\nFound Config {}:", section.configName), hp::CYAN);
 
-    static constexpr std::array<std::string_view, 41> knownKeys = {
+    static constexpr std::array<std::string_view, 42> knownKeys = {
         "Compiler:",
         "Version:",
         "Output:",
@@ -764,6 +781,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         "Package {",
         "Sanitize {",
         "PkgConfig {",
+        "Config:",
         "Task:",
     };
 
