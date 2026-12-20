@@ -171,6 +171,41 @@ int main(int argc, char *argv[]) {
         return 0;
     } else if (argument == "--check") {
         config.check = true;
+        for (int i = 2; i < argc; ++i) {
+            std::string_view a = argv[i];
+            if (a == "--auto") {
+                config.autoDetect = true;
+            } else if (a.rfind("--auto=", 0) == 0 && a.size() > 7) {
+                std::string val = to_lower(std::string(a.substr(7)));
+                if (val == "true" || val == "false") {
+                    config.autoDetect = (val == "true");
+                } else {
+                    hp::printlnCl(std::format("[HelpMake] Error: Unknown bool value '{}' for --auto.", val), hp::RED);
+                    return 1;
+                }
+            } else if (a == "--force-auto") {
+                config.forceAuto = true;
+            } else if (a.rfind("--force-auto=", 0) == 0 && a.size() > 13) {
+                std::string val = to_lower(std::string(a.substr(13)));
+                if (val == "true" || val == "false") {
+                    config.forceAuto = (val == "true");
+                } else {
+                    hp::printlnCl(std::format("[HelpMake] Error: Unknown bool value '{}' for --force-auto.", val), hp::RED);
+                    return 1;
+                }
+            } else if (a.rfind("-f=", 0) == 0 && a.size() > 3) {
+                filename = std::string(a.substr(3));
+            } else if (a.rfind("--file=", 0) == 0 && a.size() > 7) {
+                filename = std::string(a.substr(7));
+            } else if (a == "-f" || a == "--file") {
+                hp::printlnCl(std::format("[HelpMake] Error: Use '-f=<file>' or '--file=<file>' instead of '{}'.", a), hp::RED);
+                return 1;
+            } else {
+                hp::printlnCl(std::format("[HelpMake] Error: Invalid argument '{}' for --check.", a), hp::RED);
+                return 1;
+            }
+        }
+
         Parser parser(filename, config);
         if (parser.parse() != 0)
             return 1;

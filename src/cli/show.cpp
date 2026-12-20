@@ -1,5 +1,6 @@
 #include "hm/cli/cli.hpp"
 #include "hm/parser/parser.hpp"
+#include "hp/colors/color.hpp"
 
 #include <iomanip>
 #include <iostream>
@@ -9,134 +10,217 @@
 
 namespace hm::cli {
 
-    static void printList(const std::string &label, const std::vector<std::string> &items, int indent = 0) {
-        if (items.empty())
-            return;
+    struct TreeNode {
+        std::string label;
+        std::string value;
+        hp::Color valueColor = hp::WHITE;
+        std::vector<std::pair<std::string, std::string>> children;
+    };
 
-        std::string pad(static_cast<std::size_t>(indent), ' ');
-        std::string inner(static_cast<std::size_t>(indent + 4), ' ');
-        std::cout << pad << label << ":\n";
-        for (const auto &item : items)
-            std::cout << inner << item << "\n";
-        std::cout << "\n";
+    static void printTree(const std::vector<TreeNode> &nodes, const std::string &prefix = "") {
+        const std::string dim = hp::getColorCode(hp::BRIGHT_BLACK);
+        const std::string reset = hp::getColorCode(hp::RESET);
+
+        for (std::size_t i = 0; i < nodes.size(); ++i) {
+            bool isLast = (i == nodes.size() - 1);
+            const auto &node = nodes[i];
+            std::string branch = isLast ? "└─ " : "├─ ";
+
+            if (node.children.empty()) {
+                std::cout << prefix << dim << branch
+                          << std::left << std::setw(13) << (node.label + ":")
+                          << hp::getColorCode(node.valueColor) << node.value
+                          << reset << "\n";
+            } else {
+                std::cout << prefix << dim << branch
+                          << hp::getColorCode(hp::CYAN) << node.label
+                          << dim << "  (" << node.children.size() << ")"
+                          << reset << "\n";
+
+                std::string childPrefix = prefix + dim + (isLast ? "   " : "│  ") + reset;
+                for (std::size_t j = 0; j < node.children.size(); ++j) {
+                    bool childLast = (j == node.children.size() - 1);
+                    std::string childBranch = childLast ? "└─ " : "├─ ";
+                    const auto &[k, v] = node.children[j];
+
+                    if (k.empty()) {
+                        std::cout << childPrefix << dim << childBranch
+                                  << hp::getColorCode(hp::WHITE) << v << reset << "\n";
+                    } else {
+                        std::cout << childPrefix << dim << childBranch
+                                  << std::left << std::setw(13) << (k + ":")
+                                  << hp::getColorCode(hp::WHITE) << v << reset << "\n";
+                    }
+                }
+            }
+        }
     }
 
-    static void printMap(const std::string &label, const std::map<std::string, std::string> &items, int indent = 4) {
-        if (items.empty())
-            return;
+    static std::vector<TreeNode> buildConfigNodes(const Config &c, bool isRoot) {
+        std::vector<TreeNode> nodes;
 
-        std::string pad(static_cast<std::size_t>(indent), ' ');
-        std::string inner(static_cast<std::size_t>(indent + 4), ' ');
-        std::cout << pad << label << ":\n";
-        for (const auto &[key, value] : items)
-            std::cout << inner << std::left << std::setw(10) << (key + ":") << value << "\n";
-        std::cout << "\n";
-    }
+        auto addScalar = [&](const std::string &label, const std::string &val, hp::Color col = hp::WHITE) {
+            if (!val.empty())
+                nodes.push_back({label, val, col, {}});
+        };
 
-    static void print(const std::string &label, const std::string &item, int indent = 4) {
-        if (item.empty())
-            return;
+        auto addBool = [&](const std::string &label, bool val) {
+            if (val)
+                nodes.push_back({label, "true", hp::GREEN, {}});
+        };
 
-        std::string pad(static_cast<std::size_t>(indent), ' ');
-        std::cout << pad << std::left << std::setw(10) << (label + ":") << item << "\n";
+        auto addList = [&](const std::string &label, const std::vector<std::string> &items) {
+            if (items.empty())
+                return;
+            std::vector<std::pair<std::string, std::string>> children;
+            children.reserve(items.size());
+            for (const auto &item : items)
+                children.emplace_back("", item);
+            nodes.push_back({label, "", hp::WHITE, std::move(children)});
+        };
+
+        if (!isRoot)
+            addBool("Test", c.test);
+
+        addScalar("Compiler", c.compiler);
+        addScalar("Version", c.version);
+        addScalar("Output", c.output, hp::BRIGHT_CYAN);
+
+        if (!c.kind.empty() && c.kind != "executable")
+            addScalar("Kind", c.kind);
+
+        addScalar("Target", c.target);
+        addScalar("Linker", c.linker);
+        addScalar("PCH", c.pch);
+        addScalar("Sanitize", c.sanitize);
+        addScalar("Run-Before", c.run_beforeCmd);
+        addScalar("Run-After", c.run_afterCmd);
+
+        addBool("Run", c.run);
+        addBool("Strip", c.strip);
+        addBool("Ccache", c.ccache);
+        addBool("Conformance", c.msConformance);
+
+        if (c.jobs > 0)
+            addScalar("Jobs", std::to_string(c.jobs));
+
+        auto vars = c.var;
+        if (!vars.getVariables().empty()) {
+            std::vector<std::pair<std::string, std::string>> children;
+            for (const auto &[k, v] : vars.getVariables())
+                children.emplace_back(k, v);
+            nodes.push_back({"Variables", "", hp::WHITE, std::move(children)});
+        }
+
+        if (!c.v_Subsets.empty()) {
+            std::vector<std::string> subs;
+            for (const auto &s : c.v_Subsets)
+                subs.push_back(s.target.empty() ? s.path : (s.path + " -> " + s.target));
+            addList("Subsets", subs);
+        }
+
+        addList("InputFiles", c.v_inputFiles);
+        addList("Includes", c.includeFiles);
+        addList("Flags", c.v_Flags);
+        addList("Modules", c.v_Modules);
+        addList("PkgConfig", c.v_PkgConfig);
+        addList("Depends", c.v_Depends);
+        addList("PreBuild", c.v_Precmd);
+        addList("PostBuild", c.v_Postcmd);
+
+        if (isRoot)
+            addList("Fetch", c.v_Github);
+
+        addList("Copy", c.v_Copy);
+        addList("Gen", c.v_Gens);
+
+        if (!c.v_Tasks.empty()) {
+            std::vector<std::string> taskList;
+            for (const auto &t : c.v_Tasks)
+                taskList.push_back(t.output.empty() ? t.name : (t.name + " -> " + t.output));
+            addList("Tasks", taskList);
+        }
+
+        if (!c.v_Packages.empty()) {
+            std::vector<std::string> pkgList;
+            for (const auto &p : c.v_Packages)
+                pkgList.push_back(p.output);
+            addList("Packages", pkgList);
+        }
+
+        return nodes;
     }
 
     int show(const std::filesystem::path &filename, Config &config) {
         Parser parser(filename, config);
-        parser.parse();
+        if (parser.parse() != 0)
+            return 1;
 
-        std::cout << "Compiler: " << parser.getCompiler() << "\n";
-        std::cout << "Version:  " << parser.getVersion() << "\n";
-        std::cout << "Output:   " << parser.getOutput() << "\n";
-
-        std::string kind = parser.getKind();
-        if (!kind.empty() && kind != "executable")
-            std::cout << "Kind:     " << kind << "\n";
+        const std::string cyan = hp::getColorCode(hp::CYAN);
+        const std::string yellow = hp::getColorCode(hp::YELLOW);
+        const std::string dim = hp::getColorCode(hp::BRIGHT_BLACK);
+        const std::string reset = hp::getColorCode(hp::RESET);
 
         const Config &root = parser.getConfig();
-        if (!root.pch.empty())
-            std::cout << "PCH:      " << root.pch << "\n";
-        if (root.run)
-            std::cout << "Run:      true\n";
-        if (root.jobs > 0)
-            std::cout << "Jobs:     " << root.jobs << "\n";
-
-        std::cout << "\n";
-
-        printMap("Variables", parser.getVars(), 0);
-        printList("InputFiles", parser.getInputFile());
-        printList("IncludeFiles", parser.getInclude());
-        printList("Flags", parser.getFlags());
-        printList("Modules", parser.getModules());
-        printList("Depends", root.v_Depends);
-        printList("PreBuild", root.v_Precmd);
-        printList("PostBuild", root.v_Postcmd);
-        printList("Fetch", parser.getGithub());
-        printList("Copy", parser.getCopy());
-        printList("Gen", parser.getGens());
+        auto rootNodes = buildConfigNodes(root, true);
+        if (!rootNodes.empty()) {
+            std::cout << cyan << "[HelpMake] Root" << reset << "\n";
+            printTree(rootNodes, "  ");
+            std::cout << "\n";
+        }
 
         if (!parser.dependencies.empty()) {
-            std::cout << "Dependencies:\n\n";
-
+            std::cout << cyan << "[HelpMake] Dependencies" << dim << "  (" << parser.dependencies.size() << ")" << reset << "\n";
+            std::size_t depIdx = 0;
             for (const auto &[name, dep] : parser.dependencies) {
-                std::cout << "    " << name << ":\n";
+                bool isLastDep = (++depIdx == parser.dependencies.size());
+                std::cout << "  " << dim << (isLastDep ? "└─ " : "├─ ") << yellow << name << reset << "\n";
 
-                print("Git", dep.git, 8);
-                print("Url", dep.url, 8);
-                print("Tag", dep.tag, 8);
-                print("Hash", dep.hash, 8);
-                print("Path", dep.path, 8);
-                print("Commit", dep.commit, 8);
+                std::vector<TreeNode> depNodes;
+                auto addDepScalar = [&](const std::string &l, const std::string &v) {
+                    if (!v.empty())
+                        depNodes.push_back({l, v, hp::WHITE, {}});
+                };
+                auto addDepList = [&](const std::string &l, const std::vector<std::string> &items) {
+                    if (items.empty())
+                        return;
+                    std::vector<std::pair<std::string, std::string>> ch;
+                    for (const auto &it : items)
+                        ch.emplace_back("", it);
+                    depNodes.push_back({l, "", hp::WHITE, std::move(ch)});
+                };
 
-                printList("Builds", dep.builds, 8);
-                printList("Includes", dep.includes, 8);
-                printList("Links", dep.links, 8);
-                printList("LinkDirs", dep.linkDirs, 8);
-                printList("LinkFlags", dep.linkFlags, 8);
-                printList("Depends", dep.depends, 8);
+                addDepScalar("Git", dep.git);
+                addDepScalar("Url", dep.url);
+                addDepScalar("Tag", dep.tag);
+                addDepScalar("Hash", dep.hash);
+                addDepScalar("Path", dep.path);
+                addDepScalar("Commit", dep.commit);
+                addDepList("Builds", dep.builds);
+                addDepList("Includes", dep.includes);
+                addDepList("Links", dep.links);
+                addDepList("LinkDirs", dep.linkDirs);
+                addDepList("LinkFlags", dep.linkFlags);
+                addDepList("Depends", dep.depends);
+
+                printTree(depNodes, isLastDep ? "     " : ("  " + dim + "│  " + reset));
             }
+            std::cout << "\n";
         }
 
         const auto &configs = parser.getConfigs();
         if (configs.empty())
             return 0;
 
-        std::cout << "Configs:\n";
-
+        std::cout << cyan << "[HelpMake] Configs" << dim << "  (" << configs.size() << ")" << reset << "\n";
+        std::size_t cfgIdx = 0;
         for (const auto &[name, c] : configs) {
-            std::cout << "    " << name << ":\n";
-
-            if (c.test)
-                std::cout << "        Test:       true\n";
-            if (!c.compiler.empty())
-                std::cout << "        Compiler:   " << c.compiler << "\n";
-            if (!c.version.empty())
-                std::cout << "        Version:    " << c.version << "\n";
-            if (!c.output.empty())
-                std::cout << "        Output:     " << c.output << "\n";
-            if (!c.kind.empty() && c.kind != "executable")
-                std::cout << "        Kind:       " << c.kind << "\n";
-            if (!c.pch.empty())
-                std::cout << "        PCH:        " << c.pch << "\n";
-            if (c.run)
-                std::cout << "        Run:        true\n";
-            if (c.jobs > 0)
-                std::cout << "        Jobs:       " << c.jobs << "\n";
-
-            auto vars = c.var;
-            printMap("Variables", vars.getVariables(), 8);
-            printList("InputFiles", c.v_inputFiles, 8);
-            printList("Includes", c.includeFiles, 8);
-            printList("Flags", c.v_Flags, 8);
-            printList("Modules", c.v_Modules, 8);
-            printList("Depends", c.v_Depends, 8);
-            printList("PreBuild", c.v_Precmd, 8);
-            printList("PostBuild", c.v_Postcmd, 8);
-            printList("Copy", c.v_Copy, 8);
-            printList("Gen", c.v_Gens, 8);
-
-            std::cout << "\n";
+            bool isLastCfg = (++cfgIdx == configs.size());
+            std::cout << "  " << dim << (isLastCfg ? "└─ " : "├─ ") << yellow << name << reset << "\n";
+            auto cfgNodes = buildConfigNodes(c, false);
+            printTree(cfgNodes, isLastCfg ? "     " : ("  " + dim + "│  " + reset));
         }
+
         return 0;
     }
 

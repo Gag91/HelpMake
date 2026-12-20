@@ -213,76 +213,84 @@ int Parser::parse() {
         }
     }
 
-    if (cfg.compiler.empty()) {
-        int rc = autoCompiler(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
+    bool rootHasTarget = cfg.forceAuto || (cfg.autoDetect && (!cfg.v_inputFiles.empty() || (configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs)));
+
+    if (rootHasTarget) {
+        if (cfg.compiler.empty()) {
+            int rc = autoCompiler(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.version.empty()) {
+            int rc = autoVersion(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.v_inputFiles.empty()) {
+            int rc = autoInputFiles(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.v_Modules.empty()) {
+            int rc = autoModules(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.includeFiles.empty()) {
+            int rc = autoIncludes(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.v_Flags.empty()) {
+            int rc = autoLinkFlags(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.kind.empty()) {
+            int rc = autoKind(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.output.empty()) {
+            int rc = autoOutput(cfg, "[HelpMake]");
+            if (rc != 0)
+                return rc;
+        }
+
+        if (cfg.output.empty()) {
+#ifdef _WIN32
+            cfg.output = "a.exe";
+#else
+            cfg.output = "a.out";
+#endif
+            if (!cfg.updateLock)
+                hp::printlnCl(std::format("Output not specified. Using default: {}", cfg.output), hp::YELLOW);
+        }
     }
 
-    if (cfg.version.empty()) {
-        int rc = autoVersion(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
-    }
-
-    if (cfg.v_inputFiles.empty()) {
-        int rc = autoInputFiles(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
-    }
-
-    if (cfg.v_Modules.empty()) {
-        int rc = autoModules(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
-    }
-
-    if (cfg.includeFiles.empty()) {
-        int rc = autoIncludes(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
-    }
-
-    if (cfg.v_Flags.empty()) {
-        int rc = autoLinkFlags(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
-    }
-
-    if (cfg.kind.empty()) {
-        int rc = autoKind(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
-    }
-
-    if (cfg.output.empty()) {
-        int rc = autoOutput(cfg, "[HelpMake]");
-        if (rc != 0)
-            return rc;
+    bool rootNeedsExplicit = !cfg.autoDetect && !cfg.forceAuto && configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs;
+    if (rootNeedsExplicit) {
+        if (cfg.compiler.empty())
+            cfg.v_Errors.push_back("[HelpMake] Error: Compiler not specified (auto-detection disabled).");
+        if (cfg.v_inputFiles.empty())
+            cfg.v_Errors.push_back("[HelpMake] Error: InputFiles not specified (auto-detection disabled).");
+        if (cfg.output.empty())
+            cfg.v_Errors.push_back("[HelpMake] Error: Output not specified (auto-detection disabled).");
     }
 
     if (!cfg.v_Errors.empty()) {
+        std::cout << '\n';
         for (const auto &e : cfg.v_Errors)
             hp::printlnCl(e, hp::RED);
         hp::printlnCl(std::format("\n[HelpMake] {} Errors generated.\n[HelpMake] {}", cfg.v_Errors.size(), cfg.check ? "" : "Build Failed"), hp::RED);
         return 1;
-    }
-
-    if (cfg.allCfgs) {
-        std::vector<std::string> names;
-        for (const auto &[n, _] : configs)
-            names.push_back(n);
-        executeConfigs(names);
-    }
-
-    if (cfg.output.empty()) {
-#ifdef _WIN32
-        cfg.output = "a.exe";
-#else
-        cfg.output = "a.out";
-#endif
-        if (!cfg.updateLock)
-            hp::printlnCl(std::format("Output not specified. Using default: {}", cfg.output), hp::YELLOW);
     }
 
     if (!cfg.v_Gens.empty() && !cfg.check && !cfg.updateLock) {
@@ -819,6 +827,31 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         {"MsConformance:", &Config::msConformance},
     };
 
+    auto appendSubset = [&](Config &c_target, const std::string &rawValue, std::size_t c_lineNo) {
+        std::string path = rawValue;
+        std::string subsetTarget;
+
+        if (std::size_t arrow = rawValue.find("->"); arrow != std::string::npos) {
+            path = trim(rawValue.substr(0, arrow));
+            subsetTarget = trim(rawValue.substr(arrow + 2));
+
+            if (subsetTarget.empty()) {
+                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Subset missing target after '->' in '{}'", filename.string(), c_lineNo, rawValue));
+                return;
+            }
+        } else {
+            path = trim(path);
+        }
+
+        if (path.empty() || !std::filesystem::exists(path)) {
+            cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Subset '{}' is not a recognized path", filename.string(), c_lineNo, path));
+            return;
+        }
+
+        c_target.v_Subsets.push_back({path, subsetTarget});
+        debugField("Subset", subsetTarget.empty() ? path : std::format("{} -> {}", path, subsetTarget), section.configName);
+    };
+
     for (const auto &e_line : section.lines) {
         ++lineNo;
 
@@ -891,7 +924,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
             else if (currentBlock == "Argument")
                 parseArgument(target, value);
             else if (currentBlock == "Subset")
-                target.v_Subsets.push_back(value);
+                appendSubset(target, value, lineNo);
             else if (currentBlock == "Package")
                 appendPackage(target, value);
             else if (currentBlock == "Sanitize")
@@ -1126,11 +1159,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
             target.v_Sanitize.push_back(*SanitizeValue);
             debugField("Sanitize", *SanitizeValue, section.configName);
         } else if (auto SubsetsValue = fieldValue(line, "Subset:"); SubsetsValue) {
-            if (!std::filesystem::exists(*SubsetsValue)) {
-                cfg.v_Errors.push_back(std::format("[HelpMake] Error: {}:{}: Subset '{}' isnt a recognized path", filename.string(), lineNo, *SubsetsValue));
-                continue;
-            }
-            target.v_Subsets.push_back(*SubsetsValue);
+            appendSubset(target, *SubsetsValue, lineNo);
             debugField("Subset", *SubsetsValue, section.configName);
         } else if (auto testValue = fieldValue(line, "Test:"); testValue) {
             if (isRoot) {

@@ -317,18 +317,6 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
     std::string version = normalizeVersion(c.version, c.compiler);
     std::vector<std::string> expandedFiles = expandInputs(c);
 
-    if (c.verbose && !c.debug) {
-        print_section("Build", hp::CYAN);
-
-        std::string kindLabel = c.kind.empty() ? "executable" : c.kind;
-        print_branch_line(false, hp::BRIGHT_BLACK, "Compiler:  ", hp::WHITE, c.compiler);
-        print_branch_line(false, hp::BRIGHT_BLACK, "Version:   ", hp::WHITE, version);
-        print_branch_line(false, hp::BRIGHT_BLACK, "Target:    ", hp::WHITE, kindLabel);
-        print_branch_line(false, hp::BRIGHT_BLACK, "Output:    ", hp::WHITE, c.output);
-        print_branch_line(true, hp::BRIGHT_BLACK, "Files:     ", hp::WHITE, std::to_string(expandedFiles.size() + c.v_Modules.size()));
-        std::cout << '\n';
-    }
-
     if (c.json) {
         if (c.dryRun)
             hp::printlnCl("[HelpMake] Dry run: would generate compile_commands.json", hp::CYAN);
@@ -336,41 +324,59 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             Parser::generateCompileCommands(c);
     }
 
+    auto subsetTimer = hp::startTimer();
     if (!c.v_Subsets.empty()) {
         std::string originalDir = std::filesystem::current_path().string();
 
         for (const auto &sub : c.v_Subsets) {
-            if (!c.quiet)
-                hp::printlnCl(std::format("\n{} Entering subset: {}", tag, sub), hp::CYAN);
+            if (!c.quiet) {
+                std::string label = sub.target.empty() ? sub.path : std::format("{} -> {}", sub.path, sub.target);
+                hp::printlnCl(std::format("\n{} Entering subset: {}", tag, label), hp::CYAN);
+            }
 
-            std::string cmd = "hm -b";
+            bool isTest = (sub.target == "$Test");
+            std::string cmd = isTest ? "hm --test" : "hm -b";
+
             if (c.verbose)
                 cmd += " --verbose";
-            if (c.debug)
+            if (c.debug && !isTest)
                 cmd += " --debug";
             if (c.quiet)
                 cmd += " --quiet";
+            if (c.frozen)
+                cmd += " --frozen";
 
-            if (std::filesystem::is_directory(sub)) {
-                std::filesystem::current_path(sub);
+            if (!sub.target.empty() && !isTest) {
+                cmd += " --config " + sub.target;
+            }
+
+            if (std::filesystem::is_directory(sub.path)) {
+                std::filesystem::current_path(sub.path);
             } else {
-                std::filesystem::path p(sub);
+                std::filesystem::path p(sub.path);
                 if (p.has_parent_path()) {
                     std::filesystem::current_path(p.parent_path());
-                    cmd += " -f " + p.filename().string();
+                    cmd += " -f=" + p.filename().string();
                 } else {
-                    cmd += " -f " + p.string();
+                    cmd += " -f=" + p.string();
                 }
             }
 
             auto result = hm::Process::run(cmd);
-
             std::filesystem::current_path(originalDir);
 
             if (result.exitCode != 0) {
-                hp::printlnCl(std::format("{} Error: Subset '{}' failed to build.", tag, sub), hp::RED);
-                hp::printlnCl(result.output, hp::RED);
+                hp::printlnCl(std::format("{} Error: Subset '{}' failed.", tag, sub.path), hp::RED);
+                if (!result.output.empty())
+                    hp::printlnCl(result.output, hp::RED);
+
                 return 1;
+            }
+
+            if ((showOutput || isTest) && !result.output.empty()) {
+                std::cout << result.output;
+                if (result.output.back() != '\n')
+                    std::cout << '\n';
             }
         }
     }
@@ -400,6 +406,46 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             if (showOutput)
                 hp::printlnCl("\nPre-build command executed successfully.", hp::GREEN);
         }
+    }
+
+    if (expandedFiles.empty() && c.v_Modules.empty() && !c.v_Subsets.empty()) {
+        if (!c.Postcmd.empty() && !c.dryRun) {
+            auto post = hm::Process::run(c.Postcmd);
+            if (!post.output.empty()) {
+                std::cout << '\n'
+                          << post.output;
+                if (post.output.back() != '\n')
+                    std::cout << '\n';
+            }
+            if (post.exitCode != 0 && !c.quiet)
+                hp::printlnCl(std::format("Warning: Post-build command failed (exit code {}).", post.exitCode), hp::YELLOW);
+        }
+
+        double elapsed = hp::stopTimer(subsetTimer);
+        if (!c.quiet && showOutput) {
+            std::cout << '\n'
+                      << hp::getColorCode(hp::GREEN) << "  └─ "
+                      << hp::getColorCode(hp::GREEN) << "Successful "
+                      << hp::getColorCode(hp::BRIGHT_BLACK) << "in "
+                      << hp::getColorCode(hp::BRIGHT_WHITE) << std::format("{:.2f}s", elapsed)
+                      << hp::getColorCode(hp::RESET) << '\n';
+        }
+
+        print_info(c, cfg.v_Info);
+        addTime(cfg.v_Times, "Execute", t0);
+        return 0;
+    }
+
+    if (c.verbose && !c.debug) {
+        print_section("Build", hp::CYAN);
+
+        std::string kindLabel = c.kind.empty() ? "executable" : c.kind;
+        print_branch_line(false, hp::BRIGHT_BLACK, "Compiler:  ", hp::WHITE, c.compiler);
+        print_branch_line(false, hp::BRIGHT_BLACK, "Version:   ", hp::WHITE, version);
+        print_branch_line(false, hp::BRIGHT_BLACK, "Target:    ", hp::WHITE, kindLabel);
+        print_branch_line(false, hp::BRIGHT_BLACK, "Output:    ", hp::WHITE, c.output);
+        print_branch_line(true, hp::BRIGHT_BLACK, "Files:     ", hp::WHITE, std::to_string(expandedFiles.size() + c.v_Modules.size()));
+        std::cout << '\n';
     }
 
     if (!c.dryRun) {
@@ -1474,7 +1520,9 @@ Config Parser::inheritConfig(const Config &child) {
     local.rebuild = local.rebuild || cfg.rebuild;
     local.json = local.json || cfg.json;
     local.time = local.time || cfg.time;
+    local.forceAuto = local.forceAuto || cfg.forceAuto;
     local.seperate = local.seperate && cfg.seperate;
+    local.autoDetect = local.autoDetect && cfg.autoDetect;
 
     return local;
 }
@@ -1496,6 +1544,48 @@ int Parser::executeConfigs(const std::vector<std::string> &names) {
 
         Config local = inheritConfig(it->second);
         std::string tag = std::format("[HelpMake] Config '{}':", name);
+
+        if ((local.autoDetect || local.forceAuto) && (!local.v_inputFiles.empty() || local.v_Subsets.empty())) {
+            if (local.compiler.empty() && autoCompiler(local, tag) != 0) {
+                rc = 1;
+                continue;
+            }
+            if (local.version.empty() && autoVersion(local, tag) != 0) {
+                rc = 1;
+                continue;
+            }
+            if (local.v_inputFiles.empty() && autoInputFiles(local, tag) != 0) {
+                rc = 1;
+                continue;
+            }
+            if (local.kind.empty() && autoKind(local, tag) != 0) {
+                rc = 1;
+                continue;
+            }
+            if (local.output.empty() && autoOutput(local, tag) != 0) {
+                rc = 1;
+                continue;
+            }
+            normalizeOutput(local);
+        } else if (!local.autoDetect && !local.forceAuto && local.v_Subsets.empty()) {
+            bool missing = false;
+            if (local.compiler.empty()) {
+                hp::printlnCl(std::format("\n{} Error: Compiler not specified (auto-detection disabled).", tag), hp::RED);
+                missing = true;
+            }
+            if (local.v_inputFiles.empty()) {
+                hp::printlnCl(std::format("{} Error: InputFiles not specified (auto-detection disabled).", tag), hp::RED);
+                missing = true;
+            }
+            if (local.output.empty()) {
+                hp::printlnCl(std::format("{} Error: Output not specified (auto-detection disabled).", tag), hp::RED);
+                missing = true;
+            }
+            if (missing) {
+                rc = 1;
+                continue;
+            }
+        }
 
         if (resolveDependencies(local, tag) != 0) {
             rc = 1;

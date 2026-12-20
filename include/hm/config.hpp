@@ -18,6 +18,11 @@ struct TaskConfig {
     std::vector<std::string> commands;
 };
 
+struct SubsetEntry {
+    std::string path;
+    std::string target;
+};
+
 struct Config {
     double parseTime = 0.0;
     double fetchTime = 0.0;
@@ -58,7 +63,6 @@ struct Config {
     std::vector<std::string> v_Copy;
     std::vector<std::string> v_Depends;
     std::vector<std::string> v_Gens;
-    std::vector<std::string> v_Subsets;
     std::vector<std::string> v_Sanitize;
     std::vector<std::string> v_PkgConfig;
     std::vector<PackageConfig> v_Packages;
@@ -67,6 +71,7 @@ struct Config {
     std::map<std::string, hm::Dependency> dep;
     std::map<std::string, hp::Color> v_Info;
     std::map<std::string, std::string> v_Vars;
+    std::vector<SubsetEntry> v_Subsets;
     std::map<std::string, double> v_Times;
 
     bool verbose = false;
@@ -90,6 +95,8 @@ struct Config {
     bool updateLock = false;
     bool strip = false;
     bool ccache = false;
+    bool forceAuto = false;
+    bool autoDetect = true;
     bool msConformance = true;
 
     int jobs = 0;

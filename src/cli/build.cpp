@@ -43,7 +43,7 @@ namespace hm::cli {
         bool Config::*field;
     };
 
-    static constexpr std::array<BoolFlag, 17> boolFlags = {{
+    static constexpr std::array<BoolFlag, 19> boolFlags = {{
         {"verbose", &Config::verbose},
         {"debug", &Config::debug},
         {"dry-run", &Config::dryRun},
@@ -61,6 +61,8 @@ namespace hm::cli {
         {"frozen", &Config::frozen},
         {"strip", &Config::strip},
         {"ccache", &Config::ccache},
+        {"force-auto", &Config::forceAuto},
+        {"auto", &Config::autoDetect},
     }};
 
     struct ShortBoolFlag {
@@ -576,12 +578,22 @@ namespace hm::cli {
             int rc = 0;
 
             if ((rc = parser.parse()) == 0) {
-                if (!selectedConfigs.empty())
-                    rc = parser.executeConfigs(selectedConfigs);
-                else
-                    rc = parser.execute();
+                if (config.allCfgs) {
+                    for (const auto &[n, _] : parser.getConfigs())
+                        selectedConfigs.push_back(n);
+                }
 
-                if (config.watch)
+                if (!selectedConfigs.empty()) {
+                    rc = parser.executeConfigs(selectedConfigs);
+                    if (rc == 0 && config.allCfgs && config.forceAuto)
+                        rc = parser.execute();
+                } else if (config.allCfgs) {
+                    hp::printlnCl("[HelpMake] Warning: --config-all specified, but no Config blocks were found.", hp::YELLOW);
+                } else {
+                    rc = parser.execute();
+                }
+
+                if (rc == 0 && config.watch)
                     parser.watch();
             }
 

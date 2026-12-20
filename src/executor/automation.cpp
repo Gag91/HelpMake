@@ -381,10 +381,13 @@ int Parser::autoInputFiles(Config &c, const std::string &tag) {
                  it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
                 if (ec)
                     break;
-                if (it->is_directory() && isExcluded(it->path())) {
-                    it.disable_recursion_pending();
-                    continue;
+                if (it->is_directory()) {
+                    if (isExcluded(it->path()) || std::filesystem::exists(it->path() / "HelpMake.txt")) {
+                        it.disable_recursion_pending();
+                        continue;
+                    }
                 }
+
                 if (it->is_regular_file())
                     addFile(it->path());
             }
@@ -627,9 +630,11 @@ int Parser::collectFiles(Config &c, const std::string &folderPath) {
         if (ec)
             break;
 
-        if (it->is_directory() && isExcludedDir(it->path())) {
-            it.disable_recursion_pending();
-            continue;
+        if (it->is_directory()) {
+            if (isExcludedDir(it->path()) || std::filesystem::exists(it->path() / "HelpMake.txt")) {
+                it.disable_recursion_pending();
+                continue;
+            }
         }
 
         if (!it->is_regular_file())
