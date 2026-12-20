@@ -138,6 +138,44 @@ int main(int argc, char *argv[]) {
             toGen = parser.inheritConfig(it->second);
         } else {
             toGen = parser.getConfig();
+            if (toGen.v_inputFiles.empty() && !parser.getConfigs().empty()) {
+                auto &all = parser.getConfigs();
+                auto chosen = all.end();
+
+                auto findBySubstr = [&](std::string_view needle) {
+                    for (auto it = all.begin(); it != all.end(); ++it) {
+                        if (!it->second.test && to_lower(it->first).find(needle) != std::string::npos)
+                            return it;
+                    }
+                    return all.end();
+                };
+
+                if (auto it = findBySubstr("release"); it != all.end()) {
+                    chosen = it;
+                } else if (auto a_it = findBySubstr("debug"); a_it != all.end()) {
+                    chosen = a_it;
+                } else if (auto b_it = findBySubstr("dev"); b_it != all.end()) {
+                    chosen = b_it;
+                } else {
+                    for (auto c_it = all.begin(); c_it != all.end(); ++c_it) {
+                        if (!c_it->second.test) {
+                            chosen = c_it;
+                            break;
+                        }
+                    }
+                }
+
+                if (chosen == all.end())
+                    chosen = all.begin();
+
+                toGen = parser.inheritConfig(chosen->second);
+            }
+        }
+
+        toGen.quiet = true;
+        if (parser.autoDetectConfig(toGen, "[HelpMake]", true) != 0) {
+            hp::printlnCl("[HelpMake] Error: Could not auto-detect project settings for generator.", hp::RED);
+            return 1;
         }
 
         if (parser.resolveDependencies(toGen, "[HelpMake]") != 0)

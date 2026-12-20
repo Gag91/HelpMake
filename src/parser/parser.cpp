@@ -1177,6 +1177,13 @@ int Parser::autoDetectConfig(Config &c, const std::string &tag, bool allowAutoIn
     if (c.v_inputFiles.empty()) {
         if (!allowAutoInputs)
             return 0;
+
+        if (c.compiler.empty()) {
+            if (autoCompiler(c, tag) != 0)
+                return 1;
+            c.v_inputFiles.clear();
+        }
+
         if (autoInputFiles(c, tag) != 0)
             return 1;
     }
