@@ -869,7 +869,7 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         std::size_t maxVersion = 0;
     };
 
-    static constexpr std::array<LinkEntry, 122> linkTable = {{
+    static constexpr std::array<LinkEntry, 123> linkTable = {{
         {"pthread.h", "-pthread", "", 0},
         {"thread", "-pthread", "", 0},
         {"mutex", "-pthread", "", 0},
@@ -992,6 +992,8 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         {"Python.h", "-lpython3", "", 0},
         {"ncurses.h", "-lncurses", "", 0},
         {"readline/readline.h", "-lreadline", "", 0},
+        {"print", "-lstdc++exp", "", 0},
+
     }};
 
     if (c.v_inputFiles.empty())
