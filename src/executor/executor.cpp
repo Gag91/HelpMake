@@ -1556,28 +1556,9 @@ int Parser::executeConfigs(const std::vector<std::string> &names) {
         Config local = inheritConfig(it->second);
         std::string tag = std::format("[HelpMake] Config '{}':", name);
 
-        if ((local.autoDetect || local.forceAuto) && (!local.v_inputFiles.empty() || local.v_Subsets.empty())) {
-            if (local.compiler.empty() && autoCompiler(local, tag) != 0) {
-                rc = 1;
-                continue;
-            }
-            if (local.version.empty() && autoVersion(local, tag) != 0) {
-                rc = 1;
-                continue;
-            }
-            if (local.v_inputFiles.empty() && autoInputFiles(local, tag) != 0) {
-                rc = 1;
-                continue;
-            }
-            if (local.kind.empty() && autoKind(local, tag) != 0) {
-                rc = 1;
-                continue;
-            }
-            if (local.output.empty() && autoOutput(local, tag) != 0) {
-                rc = 1;
-                continue;
-            }
-            normalizeOutput(local);
+        bool allowConfigInputs = local.v_Subsets.empty();
+        if (autoDetectConfig(local, tag, allowConfigInputs) != 0) {
+            return 1;
         } else if (!local.autoDetect && !local.forceAuto && local.v_Subsets.empty()) {
             bool missing = false;
             if (local.compiler.empty()) {

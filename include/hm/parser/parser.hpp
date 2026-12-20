@@ -131,6 +131,7 @@ class Parser {
     int autoLinkFlags(Config &c, const std::string &tag);
     int autoModules(Config &c, const std::string &tag);
     int collectFiles(Config &c, const std::string &folderPath);
+    int autoDetectConfig(Config &c, const std::string &tag, bool allowAutoInputs);
 
     void install();
     void compileLib();

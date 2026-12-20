@@ -213,66 +213,18 @@ int Parser::parse() {
         }
     }
 
-    bool rootHasTarget = cfg.forceAuto || (cfg.autoDetect && (!cfg.v_inputFiles.empty() || (configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs)));
+    bool allowRootInputs = cfg.forceAuto || (configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs);
+    if (autoDetectConfig(cfg, "[HelpMake]", allowRootInputs) != 0)
+        return 1;
 
-    if (rootHasTarget) {
-        if (cfg.compiler.empty()) {
-            int rc = autoCompiler(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.version.empty()) {
-            int rc = autoVersion(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.v_inputFiles.empty()) {
-            int rc = autoInputFiles(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.v_Modules.empty()) {
-            int rc = autoModules(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.includeFiles.empty()) {
-            int rc = autoIncludes(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.v_Flags.empty()) {
-            int rc = autoLinkFlags(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.kind.empty()) {
-            int rc = autoKind(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.output.empty()) {
-            int rc = autoOutput(cfg, "[HelpMake]");
-            if (rc != 0)
-                return rc;
-        }
-
-        if (cfg.output.empty()) {
+    if (cfg.output.empty()) {
 #ifdef _WIN32
-            cfg.output = "a.exe";
+        cfg.output = "a.exe";
 #else
-            cfg.output = "a.out";
+        cfg.output = "a.out";
 #endif
-            if (!cfg.updateLock)
-                hp::printlnCl(std::format("Output not specified. Using default: {}", cfg.output), hp::YELLOW);
-        }
+        if (!cfg.updateLock)
+            hp::printlnCl(std::format("Output not specified. Using default: {}", cfg.output), hp::YELLOW);
     }
 
     bool rootNeedsExplicit = !cfg.autoDetect && !cfg.forceAuto && configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs;
@@ -1216,4 +1168,34 @@ void Parser::setDependencies(const std::map<std::string, hm::Dependency> &deps) 
         if (!dependencies.contains(name))
             dependencies[name] = d;
     }
+}
+
+int Parser::autoDetectConfig(Config &c, const std::string &tag, bool allowAutoInputs) {
+    if (!c.autoDetect && !c.forceAuto)
+        return 0;
+
+    if (c.v_inputFiles.empty()) {
+        if (!allowAutoInputs)
+            return 0;
+        if (autoInputFiles(c, tag) != 0)
+            return 1;
+    }
+
+    if (c.compiler.empty() && autoCompiler(c, tag) != 0)
+        return 1;
+    if (c.version.empty() && autoVersion(c, tag) != 0)
+        return 1;
+    if (c.v_Modules.empty() && autoModules(c, tag) != 0)
+        return 1;
+    if (c.includeFiles.empty() && autoIncludes(c, tag) != 0)
+        return 1;
+    if (autoLinkFlags(c, tag) != 0)
+        return 1;
+    if (c.kind.empty() && autoKind(c, tag) != 0)
+        return 1;
+    if (c.output.empty() && autoOutput(c, tag) != 0)
+        return 1;
+
+    normalizeOutput(c);
+    return 0;
 }

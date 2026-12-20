@@ -317,6 +317,12 @@ int main(int argc, char *argv[]) {
         for (const auto &name : names) {
 
             Config local = parser.inheritConfig(parser.getConfigs()[name]);
+            std::string tag = std::format("[HelpMake] Config '{}':", name);
+
+            bool allowConfigInputs = local.v_Subsets.empty();
+            if (parser.autoDetectConfig(local, tag, allowConfigInputs) != 0)
+                return 1;
+
             auto comp = hm::makeCompiler(local.compiler);
             if (comp && !hm::Process::exists(comp->binary())) {
                 hp::printlnCl(std::format("  {:<20} SKIP  compiler '{}' not found", name, local.compiler), hp::YELLOW);
