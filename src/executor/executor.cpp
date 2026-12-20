@@ -97,6 +97,16 @@ ModuleScanResult scanModuleSource(const std::string &srcFile) {
 }
 
 int Parser::execute() {
+    if (cfg.compiler.empty() && cfg.v_inputFiles.empty() && cfg.v_Subsets.empty()) {
+        hp::printlnCl("[HelpMake] Error: No root target defined in HelpMake.txt.", hp::RED);
+        if (!configs.empty()) {
+            hp::printlnCl("Specify '--config <name>' or '--config-all'. Available configs:", hp::YELLOW);
+            for (const auto &[n, _] : configs)
+                std::cout << "  - " << n << "\n";
+        }
+        return 1;
+    }
+
     builtConfigs.clear();
     Config local = cfg;
     if (resolveDependencies(local, "[HelpMake]") != 0)
@@ -1521,6 +1531,7 @@ Config Parser::inheritConfig(const Config &child) {
     local.json = local.json || cfg.json;
     local.time = local.time || cfg.time;
     local.forceAuto = local.forceAuto || cfg.forceAuto;
+    local.run = local.run || cfg.run;
     local.seperate = local.seperate && cfg.seperate;
     local.autoDetect = local.autoDetect && cfg.autoDetect;
 
