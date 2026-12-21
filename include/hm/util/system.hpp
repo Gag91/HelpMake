@@ -1,4 +1,5 @@
 #include "hm/process/process.hpp"
+#include "hm/util/strings.hpp"
 #include <array>
 #include <cctype>
 #include <cstdlib>
@@ -137,19 +138,17 @@ namespace hm {
         } else if (std::ranges::find(platformTags, tagLower) != platformTags.end()) {
             matched = platformMatches(tagLower);
         } else if (std::ranges::find(compilerTags, tagLower) != compilerTags.end()) {
-            std::string compLower = std::string(currentCompiler);
-            for (char &c : compLower)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-
+            std::string compName = to_lower(std::filesystem::path(currentCompiler).stem().string());
             if (tagLower == "gcc") {
-                matched = (compLower.ends_with("gcc") || compLower.ends_with("g++"));
+                matched = (compName == "gcc" || compName == "g++");
             } else if (tagLower == "clang") {
-                matched = (compLower.ends_with("clang") || compLower.ends_with("clang++"));
+                matched = (compName == "clang" || compName == "clang++");
             } else if (tagLower == "msvc") {
-                matched = (compLower.ends_with("msvc") || compLower.ends_with("cl") || compLower.ends_with("cl.exe"));
+                matched = (compName == "msvc" || compName == "cl" || compName.ends_with("-cl"));
             } else {
-                matched = (compLower.ends_with(tagLower));
+                matched = (compName == tagLower || compName.ends_with("-" + std::string(tagLower)));
             }
+
         } else {
             return r;
         }
