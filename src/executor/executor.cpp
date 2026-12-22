@@ -233,8 +233,28 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 hp::printlnCl(std::format("[HelpMake] Building dependency config '{}' for '{}'...", depName, name), hp::CYAN);
 
             Config depCfg = inheritConfig(configs[depName]);
-            if (autoDetectConfig(depCfg, "[HelpMake]", depCfg.v_Subsets.empty()) != 0)
+            std::string depTag = std::format("[HelpMake] Config '{}':", depName);
+
+            if (autoDetectConfig(depCfg, depTag, depCfg.v_Subsets.empty()) != 0)
                 return 1;
+
+            if (!depCfg.autoDetect && !depCfg.forceAuto && depCfg.v_Subsets.empty()) {
+                bool missing = false;
+                if (depCfg.compiler.empty()) {
+                    hp::printlnCl(std::format("{} Error: Compiler not specified (auto-detection disabled).", depTag), hp::RED);
+                    missing = true;
+                }
+                if (depCfg.v_inputFiles.empty()) {
+                    hp::printlnCl(std::format("{} Error: InputFiles not specified (auto-detection disabled).", depTag), hp::RED);
+                    missing = true;
+                }
+                if (depCfg.output.empty()) {
+                    hp::printlnCl(std::format("{} Error: Output not specified (auto-detection disabled).", depTag), hp::RED);
+                    missing = true;
+                }
+                if (missing)
+                    return 1;
+            }
 
             if (executeConfig(depCfg, depName) != 0) {
                 hp::printlnCl(std::format("Error: Failed to build dependency config '{}'.", depName), hp::RED);
