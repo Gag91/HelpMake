@@ -233,6 +233,8 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 hp::printlnCl(std::format("[HelpMake] Building dependency config '{}' for '{}'...", depName, name), hp::CYAN);
 
             Config depCfg = inheritConfig(configs[depName]);
+            if (autoDetectConfig(depCfg, "[HelpMake]", depCfg.v_Subsets.empty()) != 0)
+                return 1;
 
             if (executeConfig(depCfg, depName) != 0) {
                 hp::printlnCl(std::format("Error: Failed to build dependency config '{}'.", depName), hp::RED);
