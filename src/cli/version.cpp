@@ -8,7 +8,7 @@ namespace hm::cli {
     int version() {
         constexpr std::string_view version = R"(Help_Make - Build System
 Version: 12.6.0
-Author : Xavi99
+Author : Help_Industries
 Website: https://gag91.github.io/HelpMake/
 This program is licensed under the MIT License. See "--license" for details.
 )";
