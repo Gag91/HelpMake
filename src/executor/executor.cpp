@@ -97,7 +97,7 @@ ModuleScanResult scanModuleSource(const std::string &srcFile) {
 }
 
 int Parser::execute() {
-    if (cfg.compiler.empty() && cfg.v_inputFiles.empty() && cfg.v_Subsets.empty()) {
+    if (cfg.compiler.empty() && cfg.v_inputFiles.empty() && cfg.v_Subsets.empty() && cfg.v_Depends.empty()) {
         hp::printlnCl("[HelpMake] Error: No root target defined in HelpMake.txt.", hp::RED);
         if (!configs.empty()) {
             hp::printlnCl("Specify '--config <name>' or '--config-all'. Available configs:", hp::YELLOW);
@@ -217,6 +217,7 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
 }
 
 int Parser::executeConfig(const Config &c, const std::string &name) {
+    auto t0 = hp::startTimer();
     for (const auto &depName : c.v_Depends) {
         if (configs.contains(depName)) {
             if (depName == name) {
@@ -323,7 +324,6 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         }
     }
 
-    auto t0 = hp::startTimer();
     v_DepFiles.clear();
     auto comp = hm::makeCompiler(c.compiler);
     if (!comp) {
@@ -356,7 +356,6 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
             Parser::generateCompileCommands(c);
     }
 
-    auto subsetTimer = hp::startTimer();
     if (!c.v_Subsets.empty()) {
         std::string originalDir = std::filesystem::current_path().string();
 
@@ -440,7 +439,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         }
     }
 
-    if (expandedFiles.empty() && c.v_Modules.empty() && !c.v_Subsets.empty()) {
+    if (expandedFiles.empty() && c.v_Modules.empty() && (!c.v_Subsets.empty() || !c.v_Depends.empty())) {
         if (!c.Postcmd.empty() && !c.dryRun) {
             auto post = hm::Process::run(c.Postcmd);
             if (!post.output.empty()) {
@@ -453,7 +452,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 hp::printlnCl(std::format("Warning: Post-build command failed (exit code {}).", post.exitCode), hp::YELLOW);
         }
 
-        double elapsed = hp::stopTimer(subsetTimer);
+        double elapsed = hp::stopTimer(t0);
         if (!c.quiet && showOutput) {
             std::cout << '\n'
                       << hp::getColorCode(hp::GREEN) << "  └─ "
