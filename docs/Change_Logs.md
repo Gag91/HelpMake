@@ -2,6 +2,36 @@
 
 All notable changes to HelpMake.
 
+## [12.6.2] - 2026-12-23
+
+### Added
+- Source identity tracking for `Dependency:` blocks across all its fields, invalidating the cache when fields change.
+- Config fallback for `--gen`: preferring `release`, then `debug`, then `dev`, then the first non-test config.
+
+### Fixed
+- Fixed root-only `Depends: <config>` builds so dependency configs build without compiling root.
+- Fixed `Url:` dependencies leaving empty directories after errors on the urls or extractions.
+- Fixed automatic `-lstdc++exp` linking for `<print>` on GCC.
+- Fixed `--test` dependency resolution and per-config auto-detection when root omits a compiler.
+- Fixed `install.bat`.
+
+## [12.6.1] - 2026-12-20
+
+### Added
+- `--auto` and `--force-auto` flags to control auto-detection.
+- `Subset` target syntax: `Subset: path -> <config>` and `Subset: path -> $Test`.
+- Colored tree-branch output (`├─` / `└─`) for `hm --show`.
+
+### Changed
+- Skipped root auto-detection when a `HelpMake.txt` only defines `Config:` or `Subset:` blocks.
+
+### Fixed
+- Fixed `--config-all` so it no longer runs an extra root build afterward.
+- Fixed `--run` propagation into named configs.
+- Added a root guard when running `hm -b` without a root target defined.
+- Fixed link-flag auto-detection.
+- Fixed cli flags not overriding config fields.
+
 ## [12.6.0] - 2026-12-18
 
 ### Added
