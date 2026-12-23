@@ -18,15 +18,38 @@ int Parser::buildDependency(const hm::Dependency &dep) {
 
     std::filesystem::create_directories("build/HelpMake/dep");
 
-    bool clone = !std::filesystem::exists(depRoot) || std::filesystem::is_empty(depRoot);
-    if (!clone && !dep.git.empty() && !isGitCheckout(depRoot, dep.git)) {
-        hp::printlnCl(std::format("{} Replacing stale dependency cache for '{}'.", tag, dep.name), hp::YELLOW);
-        std::string error;
-        if (!removeGitCheckout(depRoot, error)) {
-            hp::printlnCl(std::format("{} Dependency '{}': cannot remove stale cache '{}': {}", tag, dep.name, depRoot, error), hp::RED);
-            return 1;
+    std::string sourceIdPath = depRoot + "/.sourceid";
+    std::string currentSourceId =
+        "git=" + dep.git + "\n" +
+        "tag=" + dep.tag + "\n" +
+        "commit=" + dep.commit + "\n" +
+        "url=" + dep.url + "\n" +
+        "hash=" + dep.hash + "\n" +
+        "path=" + dep.path + "\n";
+
+    std::string previousSourceId;
+    if (std::ifstream in(sourceIdPath); in)
+        previousSourceId.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+
+    bool clone = !std::filesystem::exists(depRoot) || std::filesystem::is_empty(depRoot) || previousSourceId != currentSourceId ||
+                 (!dep.git.empty() && !isGitCheckout(depRoot, dep.git));
+
+    if (clone && std::filesystem::exists(depRoot)) {
+        if (!dep.git.empty() && !isGitCheckout(depRoot, dep.git)) {
+            hp::printlnCl(std::format("{} Replacing stale dependency cache for '{}'.", tag, dep.name), hp::YELLOW);
+            std::string error;
+            if (!removeGitCheckout(depRoot, error)) {
+                hp::printlnCl(std::format("{} Dependency '{}': cannot remove stale cache '{}': {}", tag, dep.name, depRoot, error), hp::RED);
+                return 1;
+            }
+        } else {
+            std::error_code ec;
+            std::filesystem::remove_all(depRoot, ec);
+            if (ec) {
+                hp::printlnCl(std::format("{} Dependency '{}': cannot remove stale cache '{}': {}", tag, dep.name, depRoot, ec.message()), hp::RED);
+                return 1;
+            }
         }
-        clone = true;
     }
 
     if (clone) {
@@ -45,7 +68,7 @@ int Parser::buildDependency(const hm::Dependency &dep) {
             tmpPath = depRoot + ".download";
             hasTmpFile = true;
 
-            std::string dl = "curl -L -o " + tmpPath + " " + dep.url;
+            std::string dl = "curl -fSL -o \"" + tmpPath + "\" \"" + dep.url + "\"";
             auto r = hm::Process::run(dl);
             if (r.exitCode != 0) {
                 hp::printlnCl(std::format("{} Dependency '{}': download failed", tag, dep.name), hp::RED);
@@ -59,13 +82,14 @@ int Parser::buildDependency(const hm::Dependency &dep) {
             std::filesystem::create_directories(depRoot);
 
             if (dep.url.ends_with(".tar.gz") || dep.url.ends_with(".tgz"))
-                cmd = "tar -xzf " + tmpPath + " -C " + depRoot + " --strip-components=1";
+                cmd = "tar -xzf \"" + tmpPath + "\" -C \"" + depRoot + "\" --strip-components=1";
             else if (dep.url.ends_with(".zip"))
-                cmd = "unzip -q " + tmpPath + " -d " + depRoot;
+                cmd = "unzip -q \"" + tmpPath + "\" -d \"" + depRoot + "\"";
             else {
                 hp::printlnCl(std::format("{} Dependency '{}': unsupported archive in '{}'", tag, dep.name, dep.url), hp::RED);
                 std::error_code ec;
                 std::filesystem::remove(tmpPath, ec);
+                std::filesystem::remove_all(depRoot, ec);
                 return 1;
             }
         } else if (!dep.path.empty()) {
@@ -102,6 +126,8 @@ int Parser::buildDependency(const hm::Dependency &dep) {
                 return 1;
             }
         }
+
+        std::ofstream(sourceIdPath) << currentSourceId;
     }
 
     if (!dep.git.empty() && !dep.commit.empty()) {
