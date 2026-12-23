@@ -213,6 +213,23 @@ int Parser::parse() {
         }
     }
 
+    if (!cli.compiler.empty())
+        cfg.compiler = cli.compiler;
+    if (!cli.version.empty())
+        cfg.version = cli.version;
+    if (!cli.output.empty())
+        cfg.output = cli.output;
+    if (!cli.kind.empty())
+        cfg.kind = cli.kind;
+    if (!cli.pch.empty())
+        cfg.pch = cli.pch;
+    if (!cli.target.empty())
+        cfg.target = cli.target;
+    if (!cli.linker.empty())
+        cfg.linker = cli.linker;
+    if (cli.jobs > 0)
+        cfg.jobs = cli.jobs;
+
     bool allowRootInputs = cfg.forceAuto || (configs.empty() && cfg.v_Subsets.empty() && !cfg.allCfgs);
     if (autoDetectConfig(cfg, "[HelpMake]", allowRootInputs) != 0)
         return 1;
@@ -936,7 +953,7 @@ int Parser::parseSection(const FileSection &section, Config &target, bool isRoot
         if (isDependencySet) {
             if (line.find("}") != std::string_view::npos) {
                 dependencies[currentDep.name] = currentDep;
-                debugField("Dependency saved", currentDep.name);
+                debugField("Dependency saved", currentDep.name, "", true);
                 currentDep = hm::Dependency{};
                 isDependencySet = false;
                 continue;

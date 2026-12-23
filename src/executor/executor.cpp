@@ -1228,14 +1228,7 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 if (showOutput)
                     hp::printlnCl(std::format("{} Running: {}", tag, runCmd), hp::CYAN);
 
-                auto runResult = hm::Process::run(runCmd);
-                exitCode = runResult.exitCode;
-
-                if (!runResult.output.empty()) {
-                    std::cout << runResult.output;
-                    if (runResult.output.back() != '\n' && c.verbose)
-                        std::cout << '\n';
-                }
+                exitCode = std::system(runCmd.c_str());
 
                 if (exitCode != 0)
                     hp::printlnCl(std::format("{} Exit code: {}", tag, exitCode), hp::YELLOW);
@@ -1556,6 +1549,23 @@ Config Parser::inheritConfig(const Config &child) {
     local.run = local.run || cfg.run;
     local.seperate = local.seperate && cfg.seperate;
     local.autoDetect = local.autoDetect && cfg.autoDetect;
+
+    if (!cli.compiler.empty())
+        local.compiler = cli.compiler;
+    if (!cli.version.empty())
+        local.version = cli.version;
+    if (!cli.output.empty())
+        local.output = cli.output;
+    if (!cli.kind.empty())
+        local.kind = cli.kind;
+    if (!cli.pch.empty())
+        local.pch = cli.pch;
+    if (!cli.target.empty())
+        local.target = cli.target;
+    if (!cli.linker.empty())
+        local.linker = cli.linker;
+    if (cli.jobs > 0)
+        local.jobs = cli.jobs;
 
     return local;
 }
