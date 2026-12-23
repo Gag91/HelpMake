@@ -46,6 +46,7 @@ class Parser {
   private:
     std::filesystem::path filename;
     Config cfg;
+    Config cli{cfg};
 
     bool isInputFileSet = false;
     bool isIncludeSet = false;
@@ -84,10 +85,12 @@ class Parser {
     void setJobs(Config &c, const std::string &rawValue, std::size_t lineNo);
 
     template <typename T>
-    void debugField(std::string_view label, const T &value, std::string_view /*cfgName*/ = "") const {
+    void debugField(std::string_view label, const T &value, std::string_view /*cfgName*/ = "", bool isLast = false) const {
         if (!cfg.debug)
             return;
-        print_branch(std::format("{}: '{}'", label, value), false, hp::YELLOW);
+        print_branch(std::format("{}: '{}'", label, value), isLast, hp::YELLOW);
+        if (isLast)
+            std::cout << '\n';
     }
 
   public:

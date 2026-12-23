@@ -18,7 +18,7 @@ int Parser::buildDependency(const hm::Dependency &dep) {
 
     std::filesystem::create_directories("build/HelpMake/dep");
 
-    bool clone = !std::filesystem::exists(depRoot);
+    bool clone = !std::filesystem::exists(depRoot) || std::filesystem::is_empty(depRoot);
     if (!clone && !dep.git.empty() && !isGitCheckout(depRoot, dep.git)) {
         hp::printlnCl(std::format("{} Replacing stale dependency cache for '{}'.", tag, dep.name), hp::YELLOW);
         std::string error;
@@ -96,6 +96,9 @@ int Parser::buildDependency(const hm::Dependency &dep) {
                 hp::printlnCl(std::format("{} Dependency '{}': fetch failed", tag, dep.name), hp::RED);
                 if (!r.output.empty())
                     hp::printlnCl(r.output, hp::RED);
+
+                std::error_code ec;
+                std::filesystem::remove_all(depRoot, ec);
                 return 1;
             }
         }
