@@ -868,9 +868,6 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         }
     }
 
-    if (hasExplicitLinks)
-        return 0;
-
     auto comp = hm::makeCompiler(c.compiler);
     if (!comp)
         return 0;
@@ -882,6 +879,7 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         std::string_view gccFlag;
         std::string_view msvcFlag;
         std::size_t maxVersion = 0;
+        bool stdRuntime = false;
     };
 
     static constexpr std::array<LinkEntry, 123> linkTable = {{
@@ -902,9 +900,9 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         {"dlfcn.h", "-ldl", "", 0},
         {"mqueue.h", "-lrt", "", 0},
         {"aio.h", "-lrt", "", 0},
-        {"filesystem", "-lstdc++fs", "", 9},
-        {"experimental/filesystem", "-lstdc++fs", "", 9},
-        {"stacktrace", "-lstdc++_libbacktrace", "", 14},
+        {"filesystem", "-lstdc++fs", "", 9, true},
+        {"experimental/filesystem", "-lstdc++fs", "", 9, true},
+        {"stacktrace", "-lstdc++_libbacktrace", "", 14, true},
         {"omp.h", "-fopenmp", "/openmp", 0},
         {"winsock2.h", "-lws2_32", "ws2_32.lib", 0},
         {"ws2tcpip.h", "-lws2_32", "ws2_32.lib", 0},
@@ -1007,8 +1005,7 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
         {"Python.h", "-lpython3", "", 0},
         {"ncurses.h", "-lncurses", "", 0},
         {"readline/readline.h", "-lreadline", "", 0},
-        {"print", "-lstdc++exp", "", 0},
-
+        {"print", "-lstdc++exp", "", 0, true},
     }};
 
     if (c.v_inputFiles.empty())
@@ -1055,6 +1052,8 @@ int Parser::autoLinkFlags(Config &c, const std::string &tag) {
             for (const auto &e : linkTable) {
                 if (e.header != value)
                     continue;
+                if (hasExplicitLinks && !e.stdRuntime)
+                    break;
                 std::string_view flag = useMsvc ? e.msvcFlag : e.gccFlag;
                 if (flag.empty())
                     break;
