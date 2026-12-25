@@ -209,19 +209,66 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
                 c.flags += " -L" + depRoot + "/" + ld;
         }
 
+        auto resolveDepLink = [&](const std::string &raw) -> std::string {
+            std::string entry = trim(raw);
+            if (entry.empty())
+                return "";
+
+            if (entry.starts_with("-") || entry.starts_with("/") || entry.starts_with(depRoot))
+                return entry;
+
+            std::filesystem::path p(entry);
+            bool hasDir = p.has_parent_path();
+            bool hasLibExt = entry.ends_with(".a") || entry.ends_with(".lib") ||
+                             entry.ends_with(".so") || entry.ends_with(".dll") ||
+                             entry.ends_with(".dylib");
+
+            if (hasDir || hasLibExt)
+                return depRoot + "/" + entry;
+
+            std::string archiveName = comp->isMSVC() ? (entry + ".lib") : ("lib" + entry + ".a");
+            std::string candidate = depRoot + "/" + archiveName;
+            if (std::filesystem::exists(candidate))
+                return candidate;
+
+            return comp->isMSVC() ? (entry + ".lib") : ("-l" + entry);
+        };
+
+        auto resolveDepLinkFlag = [&](const std::string &raw) -> std::string {
+            std::string trimmed = trim(raw);
+            if (trimmed.empty())
+                return "";
+
+            std::string out;
+            for (const auto &tok : splitArgs(trimmed)) {
+                if (!out.empty())
+                    out += " ";
+
+                if (tok.starts_with("-") || tok.starts_with("/") ||
+                    tok.ends_with(".a") || tok.ends_with(".lib") ||
+                    tok.ends_with(".so") || tok.ends_with(".dll")) {
+                    out += tok;
+                } else {
+                    out += comp->isMSVC() ? (tok + ".lib") : ("-l" + tok);
+                }
+            }
+            return out;
+        };
+
         std::string depLinkFlags;
-        for (const auto &lf : dep.linkFlags)
-            depLinkFlags += " " + lf;
-
-        for (const auto &ln : dep.links)
-            depLinkFlags += " " + depRoot + "/" + ln;
-
-        if (!comp->isMSVC() && !depLinkFlags.empty()) {
-            c.flags += " -Wl,--start-group " + depLinkFlags + " -Wl,--end-group";
-        } else {
-            c.flags += depLinkFlags;
+        for (const auto &lf : dep.linkFlags) {
+            std::string resolved = resolveDepLinkFlag(lf);
+            if (!resolved.empty())
+                depLinkFlags += " " + resolved;
         }
 
+        for (const auto &ln : dep.links) {
+            std::string resolved = resolveDepLink(ln);
+            if (!resolved.empty())
+                depLinkFlags += " " + resolved;
+        }
+
+        c.flags += depLinkFlags;
         c.v_Info[std::format("{} {} dependency '{}' from '{}'", tag, c.dryRun ? "Would link" : "Linked", depName, depRoot)] = hp::GREEN;
     }
     return 0;
@@ -609,7 +656,9 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         bool isLinker = tok.rfind("-l", 0) == 0 || tok.rfind("/l", 0) == 0 ||
                         tok.rfind("-L", 0) == 0 || tok.rfind("-Wl,", 0) == 0 ||
                         tok.rfind("-fuse-ld=", 0) == 0 ||
-                        tok.ends_with(".a") || tok.ends_with(".lib") || tok.ends_with(".so");
+                        tok.ends_with(".a") || tok.ends_with(".lib") ||
+                        tok.ends_with(".so") || tok.ends_with(".dylib") ||
+                        tok.ends_with(".o") || tok.ends_with(".obj");
         if (isLinker) {
             if (!linkFlags.empty())
                 linkFlags += " ";
