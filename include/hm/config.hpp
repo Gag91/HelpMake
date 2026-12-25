@@ -96,6 +96,7 @@ struct Config {
     bool strip = false;
     bool ccache = false;
     bool forceAuto = false;
+    bool isDefault = false;
     bool autoDetect = true;
     bool msConformance = true;
 
