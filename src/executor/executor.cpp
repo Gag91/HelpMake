@@ -1112,6 +1112,10 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
         }
 
         if (exitCode == 0) {
+            if (expandedFiles.empty() && c.v_Modules.empty()) {
+                hp::printlnCl(std::format("\n{} Error: No Input Files found.", tag), hp::RED);
+                return 1;
+            }
             std::vector<std::string> args;
             std::string binary;
             auto outputParent = std::filesystem::path(c.output).parent_path();
