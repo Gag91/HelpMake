@@ -197,7 +197,7 @@ int Parser::resolveDependencies(Config &c, const std::string &tag) {
             return 1;
 
         for (const auto &inc : dep.includes) {
-            std::string fullPath = depRoot + "/" + inc;
+            std::string fullPath = depRoot + (inc == "." ? "" : "/" + inc);
             c.includeFiles.push_back(fullPath);
             c.flags += " " + comp->includeFlag(fullPath);
         }
