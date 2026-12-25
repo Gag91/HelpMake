@@ -755,29 +755,25 @@ int Parser::autoIncludes(Config &c, const std::string &tag) {
     std::vector<std::filesystem::path> allHeaders;
 
     std::error_code ec;
-    for (auto it = std::filesystem::recursive_directory_iterator(".", std::filesystem::directory_options::skip_permission_denied, ec);
-         it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (ec)
-            break;
-
-        const auto &path = it->path();
-
-        if (it->is_directory() && isExcludedDir(path)) {
-            it.disable_recursion_pending();
+    for (std::filesystem::recursive_directory_iterator it(".", std::filesystem::directory_options::skip_permission_denied, ec), end;
+         it != end && !ec;
+         it.increment(ec)) {
+        if (it->is_directory(ec)) {
+            if (isExcludedDir(it->path()) || std::filesystem::exists(it->path() / "HelpMake.txt", ec)) {
+                it.disable_recursion_pending();
+                continue;
+            }
+            if (isNamedIncludeDir(it->path())) {
+                headerDirs.push_back(it->path().lexically_normal().generic_string());
+            }
             continue;
         }
 
-        if (it->is_directory() && isNamedIncludeDir(path)) {
-            c.includeFiles.push_back(path.lexically_relative(".").generic_string());
-            it.disable_recursion_pending();
-            continue;
-        }
-
-        if (it->is_regular_file() && hasHeaderExt(path)) {
-            auto rel = path.lexically_relative(".");
-            allHeaders.push_back(rel);
-            auto parent = rel.parent_path();
-            headerDirs.push_back(parent.empty() ? "." : parent.generic_string());
+        if (it->is_regular_file(ec) && hasHeaderExt(it->path())) {
+            std::filesystem::path norm = it->path().lexically_normal();
+            allHeaders.push_back(norm);
+            std::string parent = norm.parent_path().generic_string();
+            headerDirs.push_back(parent.empty() ? "." : parent);
         }
     }
 
