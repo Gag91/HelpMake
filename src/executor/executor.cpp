@@ -1443,23 +1443,46 @@ int Parser::executeConfig(const Config &c, const std::string &name) {
                 }
 
                 try {
-                    if (src.find('*') != std::string::npos) {
+                    if (std::size_t pos = src.find("**"); pos != std::string::npos) {
+                        std::string path = src.substr(0, pos);
+                        while (!path.empty() && (path.back() == '/' || path.back() == '\\'))
+                            path.pop_back();
+                        if (path.empty())
+                            path = ".";
 
+                        std::string ext = std::filesystem::path(src).extension().string();
+                        std::error_code ec;
+
+                        for (std::filesystem::recursive_directory_iterator it(path, std::filesystem::directory_options::skip_permission_denied, ec), end;
+                             it != end && !ec;
+                             it.increment(ec)) {
+                            if (!it->is_regular_file(ec) || ec)
+                                continue;
+                            if (!ext.empty() && it->path().extension() != ext)
+                                continue;
+
+                            std::filesystem::path rel = it->path().lexically_relative(path);
+                            std::filesystem::path outFile = std::filesystem::path(dest) / rel;
+                            std::filesystem::create_directories(outFile.parent_path(), ec);
+                            std::filesystem::copy_file(it->path(), outFile, std::filesystem::copy_options::overwrite_existing, ec);
+                        }
+                    } else if (src.find('*') != std::string::npos) {
                         std::filesystem::path p(src);
                         std::string dir = p.parent_path().string();
                         if (dir.empty())
                             dir = ".";
 
                         std::string ext = p.extension().string();
+                        std::error_code ec;
+                        std::filesystem::create_directories(dest, ec);
 
-                        for (const auto &entry : std::filesystem::directory_iterator(dir)) {
-                            if (!entry.is_regular_file())
+                        for (const auto &entry : std::filesystem::directory_iterator(dir, ec)) {
+                            if (!entry.is_regular_file(ec) || ec)
                                 continue;
                             if (!ext.empty() && entry.path().extension() != ext)
                                 continue;
 
-                            std::filesystem::copy_file(entry.path(), std::filesystem::path(dest) / entry.path().filename(),
-                                                       std::filesystem::copy_options::overwrite_existing);
+                            std::filesystem::copy_file(entry.path(), std::filesystem::path(dest) / entry.path().filename(), std::filesystem::copy_options::overwrite_existing, ec);
                         }
 
                     } else if (std::filesystem::is_directory(src)) {
