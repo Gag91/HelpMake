@@ -98,9 +98,20 @@ ModuleScanResult scanModuleSource(const std::string &srcFile) {
 
 int Parser::execute() {
     if (cfg.compiler.empty() && cfg.v_inputFiles.empty() && cfg.v_Subsets.empty() && cfg.v_Depends.empty()) {
-        hp::printlnCl("[HelpMake] Error: No root target defined in HelpMake.txt.", hp::RED);
+        for (const auto &[name, config] : configs) {
+            if (config.isDefault) {
+                cfg.v_Info[std::format("[HelpMake] No root target defined. Using default Config '{}'.", name)] = hp::YELLOW;
+                return executeConfigs({name});
+            }
+        }
+        hp::printlnCl("\n[HelpMake] Error: No root target defined in HelpMake.txt.", hp::RED);
         if (!configs.empty()) {
-            hp::printlnCl("Specify '--config <name>' or '--config-all'. Available configs:", hp::YELLOW);
+            bool allTests = std::ranges::all_of(configs, [](const auto &kv) { return kv.second.test; });
+            if (allTests)
+                hp::printlnCl("Run 'hm --test', or specify '--config <name>' / '--config-all'. Available configs:", hp::YELLOW);
+            else
+                hp::printlnCl("Specify '--config <name>' or '--config-all'. Available configs:", hp::YELLOW);
+
             for (const auto &[n, _] : configs)
                 std::cout << "  - " << n << "\n";
         }
