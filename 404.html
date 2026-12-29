@@ -1,0 +1,30 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Redirecting to HelpMake…</title>
+    <link rel="canonical" href="https://github.io" />
+    <meta
+      http-equiv="refresh"
+      content="0; url=https://github.io"
+    />
+    <script>
+      (function () {
+        const oldPrefix = "/HelpMake";
+        const newOrigin = "https://github.io";
+        const path = window.location.pathname.startsWith(oldPrefix)
+          ? window.location.pathname.slice(oldPrefix.length)
+          : window.location.pathname;
+        const target =
+          newOrigin + (path || "/") + window.location.search + window.location.hash;
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>
+      HelpMake moved to
+      <a href="https://github.io">helpindustries.github.io/HelpMake</a>.
+    </p>
+  </body>
+</html>
